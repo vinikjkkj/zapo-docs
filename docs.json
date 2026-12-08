@@ -347,5 +347,59 @@
     "socials": {
       "github": "https://github.com/vinikjkkj/zapo"
     }
-  }
+  },
+  "redirects": [
+    {
+      "source": "/en/migrating-from-baileys",
+      "destination": "/en/guides/migrating-from-baileys"
+    },
+    {
+      "source": "/en/migrating-from-Baileys",
+      "destination": "/en/guides/migrating-from-baileys"
+    },
+    {
+      "source": "/en/concepts/reconnection",
+      "destination": "/en/guides/reconnection"
+    },
+    {
+      "source": "/en/guides/authentication",
+      "destination": "/en/concepts/authentication"
+    },
+    {
+      "source": "/en/authentication",
+      "destination": "/en/concepts/authentication"
+    },
+    {
+      "source": "/en/docs/authentication",
+      "destination": "/en/concepts/authentication"
+    },
+    {
+      "source": "/guide/voip",
+      "destination": "/en/guides/voip"
+    },
+    {
+      "source": "/en/reference/events",
+      "destination": "/en/concepts/events"
+    },
+    {
+      "source": "/en/groups",
+      "destination": "/en/guides/groups"
+    },
+    {
+      "source": "/en/group",
+      "destination": "/en/guides/groups"
+    },
+    {
+      "source": "/groups",
+      "destination": "/en/guides/groups"
+    },
+    {
+      "source": "/en/concepts/storage",
+      "destination": "/en/concepts/stores"
+    },
+    {
+      "source": "/pt/concepts/configuration",
+      "destination": "/pt-br/concepts/configuration"
+    }
+  ]
 }
