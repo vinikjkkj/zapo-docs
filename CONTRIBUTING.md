@@ -21,7 +21,7 @@ Open the page, click the pencil/edit icon, make your change, and submit a pull r
 git clone <your-fork>
 npm i -g mint
 mint dev          # preview at http://localhost:3000
-mint broken-links # validate internal links before opening a PR
+node scripts/check-links.mjs # validate internal links and pt-br anchors before opening a PR
 ```
 
 ## Conventions

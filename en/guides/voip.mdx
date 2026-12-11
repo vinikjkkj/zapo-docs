@@ -121,7 +121,7 @@ const callId = await client.voip.startCall({
 </ParamField>
 
 <ParamField path="isVideo" type="boolean" default="false">
-  Place a video call. H.264 video media then flows alongside audio: send access units with [`feedLiveVideo`](#video-calls) and receive inbound frames on `voip_call_inbound_video`. The media type is fixed at offer time — there is no mid-call upgrade from audio to video.
+  Place a video call. H.264 video media then flows alongside audio: send access units with [`feedLiveVideo`](#video-calls) and receive inbound frames on `voip_call_inbound_video`. To turn a voice call into a video call later, use [`requestVideoUpgrade`](#audio-to-video-mid-call).
 </ParamField>
 
 <ParamField path="audioFile" type="string">

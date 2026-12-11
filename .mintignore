@@ -2,6 +2,9 @@
 # .git, .github, .claude, .agents, .idea, node_modules,
 # README.md, LICENSE.md, CHANGELOG.md, CONTRIBUTING.md
 
+# Repo tooling (not site content)
+scripts/
+
 # Draft content
 drafts/
 *.draft.mdx

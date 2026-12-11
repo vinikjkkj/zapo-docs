@@ -39,7 +39,7 @@ Install the [Mintlify CLI](https://www.npmjs.com/package/mint) and run the previ
 ```bash
 npm i -g mint
 mint dev          # preview at http://localhost:3000
-mint broken-links # validate internal links
+node scripts/check-links.mjs # validate internal links and pt-br anchors
 ```
 
 ## Contributing

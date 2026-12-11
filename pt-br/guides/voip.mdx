@@ -121,7 +121,7 @@ O `startCall` recebe uma **union discriminada**: ou o formato 1:1 abaixo, ou o f
 </ParamField>
 
 <ParamField path="isVideo" type="boolean" default="false">
-  Faz uma chamada de vídeo. A mídia de vídeo H.264 passa a trafegar junto com o áudio: envie access units com [`feedLiveVideo`](#video-calls) e receba frames de entrada em `voip_call_inbound_video`. O tipo de mídia é fixado no momento da oferta — não há upgrade de áudio para vídeo no meio da chamada.
+  Faz uma chamada de vídeo. A mídia de vídeo H.264 passa a trafegar junto com o áudio: envie access units com [`feedLiveVideo`](#video-calls) e receba frames de entrada em `voip_call_inbound_video`. Para transformar uma chamada de voz em chamada de vídeo depois, use [`requestVideoUpgrade`](#audio-to-video-mid-call).
 </ParamField>
 
 <ParamField path="audioFile" type="string">
