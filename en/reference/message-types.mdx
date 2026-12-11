@@ -188,9 +188,11 @@ Poll creation and event messages auto-persist their `messageSecret` so later vot
 
 ### Wrappers
 
-These wrap an inner message; the library unwraps them when resolving attributes:
+These wrap an inner message; the library unwraps them, layer by layer, when resolving attributes:
 
-`ephemeralMessage`, `viewOnceMessage`, `viewOnceMessageV2`, `deviceSentMessage`, `groupMentionedMessage`, `botInvokeMessage`, `documentWithCaptionMessage`.
+`ephemeralMessage`, `viewOnceMessage`, `viewOnceMessageV2`, `deviceSentMessage`, `groupMentionedMessage`, `botInvokeMessage`, `documentWithCaptionMessage`, `groupStatusMessage`, `groupStatusMessageV2`, `botForwardedMessage`, `lottieStickerMessage`, `audioStickerMessage`.
+
+Since 1.12.2, a lottie or audio sticker resolves to `mediatype="sticker"` on the `<enc>`, as in WhatsApp Web, and a quote or the chat's disappearing timer on a wrapped message is written into the **inner** message, where it renders; it used to land on the wrapper and be dropped. Your message object is no longer mutated by the send.
 
 For view-once specifically, prefer the [`viewOnce` send option](/en/guides/media#view-once) over hand-wrapping.
 

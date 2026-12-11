@@ -70,7 +70,7 @@ await client.group.setSetting(groupJid, 'ephemeral', true)     // mensagens temp
 
 O `setSetting` também cobre os toggles booleanos `ephemeral`, `group_history`, `allow_admin_reports`, `no_frequently_forwarded` e as flags de comunidade. Use-o para ligar/desligar uma flag; para configurações que precisam de um valor (modo ou duração), use os setters dedicados abaixo.
 
-### Quem pode adicionar, compartilhar link e ver histórico {#member-modes}
+### Quem pode adicionar, compartilhar link e ver histórico {#who-can-add-link-and-share-history}
 
 ```ts
 // Quem pode adicionar novos membros
@@ -112,14 +112,21 @@ const info = await client.group.queryGroupInviteInfo('AbCdEf...')
 console.log(info.subject, info.size, info.desc)
 // info.participants é uma amostra reduzida — não é o roster completo.
 // Chame queryGroupMetadata depois de entrar para ver todos.
+// info.hasPendingMembershipRequest: você já pediu para entrar e aguarda aprovação.
 
 // Busca o código de convite atual de um grupo que você administra — NÃO rotaciona.
 const code = await client.group.queryInviteCode(groupJid)
 console.log('convite atual:', `https://chat.whatsapp.com/${code}`)
 
-// Entrar via código de convite — retorna o metadata do grupo
-const joined = await client.group.joinGroupViaInvite('AbCdEf...')
-console.log(joined.jid, joined.participants.length)
+// Entrar via código de convite
+const joined = await client.group.joinGroupViaLink('AbCdEf...')
+if (joined.status === 'joined') {
+  const meta = await client.group.queryGroupMetadata(joined.groupJid)
+  console.log(meta.subject, meta.participants.length)
+} else {
+  // 'pending': o grupo exige aprovação de um admin e sua solicitação foi registrada
+  console.log('waiting for approval in', joined.groupJid)
+}
 
 // Rotacionar o convite — retorna o código recém-emitido
 const { code: rotated, affectedParticipants } = await client.group.revokeInvite(groupJid)
@@ -131,6 +138,21 @@ console.log('novo convite:', `https://chat.whatsapp.com/${rotated}`)
 <Note>
   `queryInviteCode` e `revokeInvite` são operações de admin — não-admins recebem `403 not-authorized`.
 </Note>
+
+### Entrando com um link {#joining-with-a-link}
+
+`joinGroupViaLink(code)` resolve para um `WaGroupJoinViaLinkResult`, `{ status, groupJid }`:
+
+| `status` | Significado |
+| --- | --- |
+| `'joined'` | Você é membro agora. O resultado carrega apenas o JID, como a resposta do servidor — chame `queryGroupMetadata(groupJid)` para obter o assunto e os participantes. |
+| `'pending'` | O grupo exige aprovação de um admin. Sua solicitação foi registrada, e a aprovação chega depois como um [evento `group`](#group-events). |
+
+Ele lança erro quando o código está expirado ou foi revogado, quando o grupo está cheio, e em `409 conflict` — você já é membro, ou já tem uma solicitação pendente. Verifique `hasPendingMembershipRequest` em `queryGroupInviteInfo(code)` antes de entrar para pular uma entrada que falharia com `409`; `cancelMembershipRequests` retira a solicitação pendente.
+
+<Warning>
+  `joinGroupViaInvite` está **deprecado** desde a 1.12.0. Ele ainda funciona para um grupo aberto, mas rejeita um grupo que exige aprovação com um erro genérico `expected <group>`, porque o servidor responde com `<membership_approval_request>` em vez de `<group>`. O metadata que ele retorna também é quase vazio: a resposta do servidor carrega apenas o JID do grupo. Migre para `joinGroupViaLink`.
+</Warning>
 
 ## Saindo {#leaving}
 
@@ -153,6 +175,8 @@ await client.group.rejectMembershipRequests(groupJid, [requesterJid])
 // Cancelar sua própria solicitação pendente
 await client.group.cancelMembershipRequests(groupJid, [myJid])
 ```
+
+Do lado de quem solicita, [`joinGroupViaLink`](#joining-with-a-link) resolve com `status: 'pending'` quando registra uma solicitação.
 
 ## Comunidades {#communities}
 
@@ -232,7 +256,7 @@ client.on('group_history_bundle', (event) => {
 })
 ```
 
-O receiver verifica que esta conta está em `historyReceivers` antes de gastar um fetch no CDN, descarta stubs / chats estranhos / entradas expiradas por idade / expiradas por efêmero, persiste o resto e emite `group_history_bundle`. Pins fora da janela vão junto isentos do corte de idade. Os limites da janela vêm das AB props sincronizadas pelo servidor, não de padrões hardcoded.
+O receiver verifica que esta conta está em `historyReceivers` antes de gastar um fetch no CDN, descarta stubs / chats estranhos / entradas expiradas por idade / expiradas por efêmero, persiste o resto e emite `group_history_bundle`. Pins fora da janela vão junto isentos do corte de idade. Os limites da janela vêm das AB props sincronizadas pelo servidor, não de padrões hardcoded. Quando o servidor não enviou o corte de idade (`group_history_messages_time_limit_receiver_enforcement_secs`), ele assume 45 dias (14 dias antes da 1.12.1).
 
 Bundles derivam suas media keys de um contexto HKDF `Group History` — distinto do `WhatsApp History Keys` usado pelo history sync. Bundles endereçados a outros membros são descartados de qualquer forma.
 

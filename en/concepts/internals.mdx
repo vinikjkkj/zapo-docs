@@ -71,7 +71,7 @@ Stores cut across every layer; the connection manager and keep-alive sit beside 
 
 `WaConnectionManager` (in `src/client/connection/`) drives connect/disconnect:
 
-1. `WaComms` opens the socket (`WaWebSocket` or `WaMobileTcpSocket`) and runs the **Noise** handshake (`src/transport/noise/`), authenticating the server and deriving session keys.
+1. `WaComms` opens the socket (`WaWebSocket` or `WaMobileTcpSocket`) and runs the **Noise** handshake (`src/transport/noise/`), authenticating the server and deriving session keys — classic, or post-quantum with [`noisePq`](/en/concepts/configuration#post-quantum-noise).
 2. `WaNodeTransport.bindComms()` attaches the binary codec to the encrypted socket.
 3. `WaKeepAlive` (`src/transport/keepalive/`) starts periodic ping IQs to detect a dead socket and estimate server clock skew.
 4. The client runs post-connect passive tasks (history sync, offline-message drain) and emits [`connection`](/en/concepts/events#auth--connection).
@@ -155,6 +155,7 @@ Two performance boundaries sit here:
 - **Symmetric** — AES-GCM (Noise, app-state values), AES-CBC (sender keys), AES-CTR (media).
 - **Hash/MAC/KDF** — SHA-1/256/512, HMAC, HKDF.
 - **Elliptic curve** — Curve25519 (X25519 DH) and Ed25519/XEdDSA signatures.
+- **Post-quantum KEM** — ML-KEM-1024 for [PQXDH](/en/concepts/protocol#post-quantum-sessions-pqxdh) pre-keys and ML-KEM-512 for post-quantum Noise, both from `node:crypto` (Node.js 24.7+). `isMlKemSupported()` and `isMlKem512Supported()`, exported from `zapo-js/crypto`, report whether the runtime has them.
 
 Everything here is **synchronous except the elliptic-curve operations**, which are async. Keeping the rest of crypto synchronous removed per-call async overhead and measurably improved throughput on the hot paths; the curve operations stay async by design.
 

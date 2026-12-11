@@ -106,6 +106,10 @@ You can also pass an array of events, or address it manually by <Tooltip tip="A 
 await client.message.sendReceipt(chatJid, [id1, id2], { type: 'read' })
 ```
 
+<Warning>
+  Before **1.12.0**, a receipt for several ids dropped the **second** one: a read receipt for `[A, B, C]` went out for `A` and `C` only, and `[A, B]` for `A` alone. The server accepted the stanza, so nothing failed — one message just stayed unread on the sender's side. Both forms of `sendReceipt` were affected; upgrade if you batch receipts.
+</Warning>
+
 ## Calls
 
 <Badge color="gray" icon="eye">Read-only</Badge>
@@ -157,9 +161,13 @@ client.on('message', async (event) => {
 })
 ```
 
+<Note>
+  Since **1.13.0**, add-ons on messages this account sent from **another device** in a 1:1 chat decrypt too — for example, a contact's vote on a poll you created on your phone, or an edit you made there to one of your messages. The stored author of your own 1:1 message used to be the peer, so the add-on key never matched and the add-on was lost.
+</Note>
+
 ## Recovering unavailable messages
 
-Some `<message>` stanzas arrive as an `<unavailable/>` placeholder rather than an encrypted body — a consumed view-once, a hosted or bot message the server could not fan out, or a plain fanout placeholder the primary still holds the plaintext for. All four flavors surface as the [`message_unavailable`](/en/concepts/events#unavailable-messages) event with a `kind` discriminator.
+Some `<message>` stanzas arrive as an `<unavailable/>` placeholder rather than an encrypted body — a consumed view-once, a message from a restricted chat that only the primary phone can show, a hosted or bot message the server could not fan out, or a plain fanout placeholder the primary still holds the plaintext for. All five flavors surface as the [`message_unavailable`](/en/concepts/events#unavailable-messages) event with a `kind` discriminator.
 
 Plain fanout placeholders (`kind === 'other'`) are **recoverable**: the lib queues a `PLACEHOLDER_MESSAGE_RESEND` peer request to the primary device, and the recovered payload arrives later as a regular `message` event with the same `key.id`. Consumers know to wait for it via `resendRequested`:
 
@@ -172,7 +180,7 @@ client.on('message_unavailable', (event) => {
 })
 ```
 
-The recovery is best-effort — the queued request is not persisted, so a failed peer message is not retried. `resendRequested` is `false` for the unrecoverable kinds (`'view_once'`, `'hosted'`, `'bot'`), for stanzas past the server age window (driven by the `placeholder_message_resend_maximum_days_limit` AB prop, not a hardcoded 30 days), and on mobile-primary sessions (there is no other device to ask). The lib does **not** time the pending resend out — a real primary can answer past the 30s peer-request default; wa-web behaves the same way.
+The recovery is best-effort — the queued request is not persisted, so a failed peer message is not retried. `resendRequested` is `false` for the unrecoverable kinds (`'view_once'`, `'sender_drop'`, `'hosted'`, `'bot'`), for stanzas past the server age window (driven by the `placeholder_message_resend_maximum_days_limit` AB prop, not a hardcoded 30 days), and on mobile-primary sessions (there is no other device to ask). The lib does **not** time the pending resend out — a real primary can answer past the 30s peer-request default; wa-web behaves the same way.
 
 ### The retry ladder comes first
 

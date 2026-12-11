@@ -71,7 +71,7 @@ As stores atravessam todas as camadas; o connection manager e o keep-alive ficam
 
 O `WaConnectionManager` (em `src/client/connection/`) conduz o connect/disconnect:
 
-1. O `WaComms` abre o socket (`WaWebSocket` ou `WaMobileTcpSocket`) e executa o handshake **Noise** (`src/transport/noise/`), autenticando o servidor e derivando as chaves de sessão.
+1. O `WaComms` abre o socket (`WaWebSocket` ou `WaMobileTcpSocket`) e executa o handshake **Noise** (`src/transport/noise/`), autenticando o servidor e derivando as chaves de sessão — clássico, ou pós-quântico com [`noisePq`](/pt-br/concepts/configuration#post-quantum-noise).
 2. O `WaNodeTransport.bindComms()` anexa o codec binário ao socket criptografado.
 3. O `WaKeepAlive` (`src/transport/keepalive/`) inicia ping IQs periódicos para detectar um socket morto e estimar o desvio do relógio do servidor.
 4. O client executa tarefas passivas pós-conexão (history sync, drenagem de mensagens offline) e emite [`connection`](/pt-br/concepts/events#auth--connection).
@@ -155,6 +155,7 @@ O `src/crypto/` fornece as primitivas:
 - **Simétrica** — AES-GCM (Noise, valores de app-state), AES-CBC (sender keys), AES-CTR (mídia).
 - **Hash/MAC/KDF** — SHA-1/256/512, HMAC, HKDF.
 - **Curva elíptica** — Curve25519 (X25519 DH) e assinaturas Ed25519/XEdDSA.
+- **KEM pós-quântico** — ML-KEM-1024 para as pre-keys do [PQXDH](/pt-br/concepts/protocol#post-quantum-sessions-pqxdh) e ML-KEM-512 para o Noise pós-quântico, ambos do `node:crypto` (Node.js 24.7+). O `isMlKemSupported()` e o `isMlKem512Supported()`, exportados de `zapo-js/crypto`, informam se o runtime os tem.
 
 Tudo aqui é **síncrono exceto as operações de curva elíptica**, que são assíncronas. Manter o resto da criptografia síncrono removeu o overhead assíncrono por chamada e melhorou de forma mensurável a vazão nos caminhos quentes; as operações de curva permanecem assíncronas por design.
 

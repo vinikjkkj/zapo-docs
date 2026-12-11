@@ -6,7 +6,7 @@ icon: "book-bookmark"
 
 Padrões curtos e completos, construídos sobre a API real. Eles assumem que você já tem um `client` conectado — veja o [Quickstart](/pt-br/quickstart) para o setup.
 
-## Extrair texto de qualquer mensagem {#extract-text}
+## Extrair texto de qualquer mensagem {#extract-text-from-any-message}
 
 O texto recebido pode chegar como um `conversation` simples ou um `extendedTextMessage` (quando tem reply/preview). Normalize os dois:
 
@@ -41,7 +41,7 @@ client.on('message', async (event) => {
 })
 ```
 
-## Responder com citação e menção {#reply-quote-mention}
+## Responder com citação e menção {#reply-with-a-quote-and-a-mention}
 
 ```ts
 client.on('message', async (event) => {
@@ -57,7 +57,7 @@ client.on('message', async (event) => {
 })
 ```
 
-## Baixar mídia recebida automaticamente {#auto-download-media}
+## Baixar mídia recebida automaticamente {#auto-download-incoming-media}
 
 Faça stream direto para o disco — nunca bufferize arquivos grandes na memória:
 
@@ -72,7 +72,7 @@ client.on('message', async (event) => {
 
 Veja [Mídia › Baixando mídia recebida](/pt-br/guides/media#downloading-incoming-media) para vídeo/áudio/documentos e `maxBytes`.
 
-## Dar boas-vindas a novos membros do grupo {#welcome-group-members}
+## Dar boas-vindas a novos membros do grupo {#welcome-new-group-members}
 
 O evento `group` dispara em mudanças de participantes. Cumprimente todos que foram adicionados (`action: 'add'`) e mencione-os:
 
@@ -91,7 +91,7 @@ client.on('group', async (event) => {
 })
 ```
 
-## Enviar uma enquete {#send-poll}
+## Enviar uma enquete {#send-a-poll}
 
 ```ts
 await client.message.send(chatJid, {
@@ -102,7 +102,7 @@ await client.message.send(chatJid, {
 })
 ```
 
-## Reagir a uma mensagem {#react}
+## Reagir a uma mensagem {#react-to-a-message}
 
 ```ts
 client.on('message', async (event) => {
@@ -116,7 +116,7 @@ client.on('message', async (event) => {
 })
 ```
 
-## Manter o bot vivo entre quedas {#keep-alive}
+## Manter o bot vivo entre quedas {#keep-the-bot-alive-across-drops}
 
 O `zapo` não reconecta sozinho — ligue o evento `connection` a um loop de backoff. O padrão completo (incluindo quando **não** reconectar) está em [Reconexão](/pt-br/guides/reconnection) e [Erros & desconexões](/pt-br/guides/errors).
 

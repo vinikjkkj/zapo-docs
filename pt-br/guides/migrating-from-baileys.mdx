@@ -10,7 +10,7 @@ O `zapo` é uma implementação **independente** do protocolo do WhatsApp Web �
   O estado de auth, os formatos de mensagem e os nomes de método diferem. Planeje reescrever a configuração do socket e os handlers — mas o modelo mental (parear → escutar → enviar) se transfere diretamente.
 </Note>
 
-## Migre sessões existentes (sem reparear) {#move-existing-sessions}
+## Migre sessões existentes (sem reparear) {#move-existing-sessions-over-no-re-pair}
 
 Trocar de biblioteca não precisa significar reparear cada sessão. O [`wa-store-migrate`](https://www.npmjs.com/package/wa-store-migrate) converte o auth state do Baileys direto para o layout de store do zapo — mesma identidade de device, mesmas sessões Signal com cada peer, sem ler QR.
 
@@ -173,7 +173,7 @@ O zapo usa uma [union de conteúdo](/pt-br/guides/sending-messages#the-content-u
 | `jidNormalizedUser(...)` / `jidDecode(...)` | `toUserJid(...)` / `splitJid(...)` / `parseJidFull(...)` ([helpers de JID](/pt-br/reference/jid-helpers)) |
 | `proto.Message` | `proto` (exportado da raiz do pacote) |
 
-## Diferenças-chave a ter em mente {#key-differences}
+## Diferenças-chave a ter em mente {#key-differences-to-keep-in-mind}
 
 - **LID-first.** O zapo prefere a identidade [LID](/pt-br/concepts/identities), que preserva privacidade, ao JID de número de telefone. Responda para `event.key.remoteJid` e prefira LIDs quando os tiver.
 - **API de coordinators.** As funcionalidades são agrupadas em getters (`client.message`, `client.group`, `client.privacy`, …) em vez de métodos planos no socket — veja [Arquitetura](/pt-br/concepts/architecture).

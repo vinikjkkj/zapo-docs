@@ -206,7 +206,7 @@ new WaClient({
 new WaClient({ store, sessionId: 'default', recoverFromClientTooOld: true }, logger)
 ```
 
-### `fetchLatestWaWebVersion()`
+### `fetchLatestWaWebVersion()` {#fetchlatestwawebversion}
 
 Faz scraping do `client_revision` atual em `web.whatsapp.com/sw.js` e retorna uma string de versão no formato `2.3000.x` aceito por `version` em uma sessão Web.
 
@@ -222,7 +222,7 @@ const { version, parts } = await fetchLatestWaWebVersion({
 
 Opções: `timeoutMs` (padrão 10s), `proxy` (apenas dispatcher do undici — o `fetch` global não honra `http.Agent`), `signal`, `userAgent`, `headers` e uma override de `fetch` para testes. Erros de rede e parsing são lançados — envolva em `try`/`catch` se quiser cair no default embarcado.
 
-### `fetchLatestWaMobileVersion()`
+### `fetchLatestWaMobileVersion()` {#fetchlatestwamobileversion}
 
 Faz scraping da versão atual do WhatsApp para Android em uma página pública de app-listing e retorna uma string `2.26.x.y` de 4 partes adequada para `version` em uma sessão Mobile (ou como override para `mobileTransport.deviceInfo.appVersion`).
 
@@ -412,6 +412,27 @@ Todo o resto lança no `connect()` com uma mensagem que nomeia o problema — um
 
 As outras pernas não mudam: continuam passando por `fetch` e continuam aceitando um dispatcher undici. Veja [Mobile → passando por um proxy](/pt-br/concepts/mobile#going-through-a-proxy).
 
+## Noise pós-quântico {#post-quantum-noise}
+
+<ParamField path="noisePq" type="'enable' | 'enforce'">
+  Transporte pós-quântico opt-in (desde a 1.13.0). O [handshake Noise](/pt-br/concepts/protocol#transport--the-noise-handshake) mistura uma troca ML-KEM-512 nas suas chaves, como faz o client mobile oficial: `XXkem-FS` em um handshake completo, `IKkem-FS` para retomar, e `XXkem-FSfallback` quando o servidor recusa a retomada. Desligado por padrão.
+
+  | Modo | Em um handshake pós-quântico que falha | Sem ML-KEM-512 no runtime |
+  | --- | --- | --- |
+  | `'enable'` | Roda o Noise clássico até uma conexão dar certo, e então tenta o pós-quântico de novo. | Roda o Noise clássico e loga um único aviso. |
+  | `'enforce'` | Nunca roda o Noise clássico. | O `connect()` rejeita antes de abrir qualquer socket. |
+
+  ```ts
+  new WaClient({ store, sessionId: 'default', noisePq: 'enable' }, logger)
+  ```
+</ParamField>
+
+O ML-KEM-512 vem do `node:crypto` no **Node.js 24.7** e posteriores. A retomada precisa da chave pós-quântica estática do servidor, que chega no node `success` e é persistida ao lado de `serverStaticKey` como `serverStaticPqKey` nas credenciais de `auth`. Sem essa chave — no primeiro connect, ou com uma store que ainda não a persiste — o handshake pós-quântico é um `XXkem-FS` completo.
+
+<Warning>
+  O WhatsApp Web nunca conecta com Noise pós-quântico, então um **companion** com `noisePq` definido se distingue do client web; o zapo loga um aviso uma única vez. Deixe desligado quando o seu companion deve parecer o WhatsApp Web. Em um [primário mobile](/pt-br/concepts/mobile) ele equivale ao client oficial.
+</Warning>
+
 ## Limpeza da store no logout {#logout-store-clearing}
 
 <ParamField path="logoutStoreClear" type="WaLogoutStoreClearOptions">
@@ -426,6 +447,8 @@ As outras pernas não mudam: continuam passando por `fetch` e continuam aceitand
   // Apaga também a mailbox (reset completo)
   logoutStoreClear: { messages: true, threads: true, contacts: true }
   ```
+
+  As chaves são os domínios da store: `auth`, `signal`, `preKey`, `session`, `identity`, `senderKey`, `appState`, `retry`, `groupMetadata`, `chatMetadata`, `deviceList`, `messages`, `messageSecret`, `threads`, `contacts` e `privacyToken`. O `chatMetadata` é aceito desde a 1.13.0; antes, o estado de mensagens temporárias de cada chat nunca era limpo no logout.
 </ParamField>
 
 ## Logging {#logging}
@@ -438,7 +461,7 @@ O `WaClient` aceita um `Logger` como segundo argumento do construtor. Se você o
 
 Duas implementações vêm com o pacote.
 
-### ConsoleLogger
+### ConsoleLogger {#consolelogger}
 
 Sem dependências. Escreve registros estruturados em `console.log` / `console.warn` / `console.error`. Bom para desenvolvimento, testes e funções serverless onde você não consegue adicionar um transport de logger.
 
@@ -448,7 +471,7 @@ import { ConsoleLogger } from 'zapo-js'
 const client = new WaClient(options, new ConsoleLogger('info'))
 ```
 
-### createPinoLogger
+### createPinoLogger {#createpinologger}
 
 Factory async que carrega dinamicamente o [`pino`](https://github.com/pinojs/pino) (e o `pino-pretty` quando `pretty: true`), configura e envolve no adapter `PinoLogger`. Lança `optional dependency "pino" is not installed` quando o pino não está presente — instale com `npm i pino pino-pretty`.
 
@@ -468,7 +491,7 @@ const client = new WaClient(options, logger)
 | `pretty` | `boolean` | Quando `true`, conecta o `pino-pretty` como transport. Mantenha `false` (default) em produção para emitir linhas JSON. |
 | `prettyOptions` | `PinoPrettyOptions` | Encaminhado pro transport `pino-pretty` — veja as [opções do `pino-pretty`](https://github.com/pinojs/pino-pretty#options). |
 
-### PinoLogger (traga o seu Pino)
+### PinoLogger (traga o seu Pino) {#pinologger-bring-your-own-pino}
 
 Se você já configura Pino centralmente — child loggers, transports customizados, destinos em arquivo — construa `PinoLogger` diretamente para envolver sua instância existente. A factory é uma conveniência; a classe é o adapter de fato, e usá-la evita o import dinâmico do `pino`.
 

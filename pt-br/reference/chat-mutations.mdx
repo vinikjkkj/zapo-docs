@@ -119,7 +119,7 @@ await client.chat.set({
 // Cria uma label de chat (color é um índice de paleta do lado do servidor)
 await client.chat.set({
   schema: 'LabelEdit',
-  id: 'label-1',
+  labelId: 'label-1',
   labelEditAction: { name: 'Pending', color: 0, isActive: true }
 })
 
@@ -147,11 +147,15 @@ await client.chat.remove({ schema: 'LabelJid', labelId: 'label-1', chatJid })
 await client.chat.remove({ schema: 'QuickReply', id: 'qr-greeting' })
 ```
 
+<Note>
+  O WhatsApp Web renomeou dois campos de índice, e o zapo os acompanha desde a 1.12.1: `LabelEdit` recebe `labelId` (antes `id`) e `BusinessBroadcastCampaign` recebe `campaignId` (antes `campaign`). `set` e `remove` ainda aceitam os nomes antigos, que estão deprecados, e os eventos `mutation` / `mutation_send` trazem os dois nomes, então quem já lê os campos antigos continua funcionando.
+</Note>
+
 ### Mais exemplos de schema {#more-schema-examples}
 
 Um `set` concreto (e `remove` quando aplicável) por schema voltado ao usuário restante. Os campos de índice e os campos de valor correspondem a `indexParts` e `valueField` do schema em `@vinikjkkj/wa-spec/appstate`.
 
-#### Ações de chat {#chat-actions-1}
+#### Ações de chat {#chat-actions}
 
 ```ts
 // Alterna a configuração global "desarquivar chats ao receber nova mensagem"
@@ -174,7 +178,7 @@ await client.chat.set({
 })
 ```
 
-#### Contatos {#contacts-1}
+#### Contatos {#contacts}
 
 ```ts
 // Adiciona um registro de contato chaveado por LID (espelha Contact, chaveado pelo LID)
@@ -214,7 +218,7 @@ await client.chat.remove({ schema: 'PnForLidChat', lid: '111111111111111@lid' })
 await client.chat.remove({ schema: 'ShareOwnPn', lid: '111111111111111@lid' })
 ```
 
-#### Labels {#labels-1}
+#### Labels {#labels}
 
 ```ts
 // Reordena a lista de labels (singleton da conta; sortedLabelIds são ids de label do servidor)
@@ -224,7 +228,7 @@ await client.chat.set({
 })
 ```
 
-#### Status e chamadas {#status--calls-1}
+#### Status e chamadas {#status--calls}
 
 ```ts
 // Privacidade: encaminhar todas as chamadas VoIP pelos servidores da Meta (singleton da conta)
@@ -253,7 +257,7 @@ await client.chat.set({
 })
 ```
 
-#### Stickers {#stickers-1}
+#### Stickers {#stickers}
 
 ```ts
 // Favorita um sticker (chaveado pela string hex sha256 do fileEncSha256)
@@ -281,7 +285,7 @@ await client.chat.set({
 })
 ```
 
-#### Business e marketing {#business--marketing-1}
+#### Business e marketing {#business--marketing}
 
 ```ts
 // Registra que você enviou a mensagem de boas-vindas do bot para um chat
@@ -297,7 +301,7 @@ await client.chat.remove({
 })
 ```
 
-#### Threads de IA {#ai-threads-1}
+#### Threads de IA {#ai-threads}
 
 ```ts
 // Fixa uma thread do Meta AI
@@ -334,7 +338,7 @@ await client.chat.remove({
 })
 ```
 
-#### Configurações e sistema {#settings--system-1}
+#### Configurações e sistema {#settings--system}
 
 ```ts
 // Atualiza seu push name entre dispositivos vinculados
@@ -412,7 +416,7 @@ Os schemas não cobertos acima (`ChatAssignment` / `ChatAssignmentOpenedStatus`,
 
 Cada chave abaixo é um `schema` válido para `set` / `remove`. Schemas com um ✓ também têm um helper tipado de conveniência.
 
-### Ações de chat {#chat-actions}
+### Ações de chat {#chat-actions-1}
 
 | Schema | Helper | Propósito |
 | --- | --- | --- |
@@ -429,7 +433,7 @@ Cada chave abaixo é um `schema` válido para `set` / `remove`. Schemas com um �
 | `ChatAssignment` / `ChatAssignmentOpenedStatus` | | Atribuição de chat a agente. |
 | `Favorites` | | Chats favoritos. |
 
-### Contatos {#contacts}
+### Contatos {#contacts-1}
 
 | Schema | Propósito |
 | --- | --- |
@@ -437,7 +441,7 @@ Cada chave abaixo é um `schema` válido para `set` / `remove`. Schemas com um �
 | `LidContact` / `OutContact` | Registros de contato LID / de saída. |
 | `PnForLidChat` / `ShareOwnPn` | Ligação número de telefone ↔ LID. |
 
-### Labels {#labels}
+### Labels {#labels-1}
 
 | Schema | Propósito |
 | --- | --- |
@@ -445,7 +449,7 @@ Cada chave abaixo é um `schema` válido para `set` / `remove`. Schemas com um �
 | `LabelJid` | Associar/desassociar uma label a um chat. |
 | `LabelReordering` | Reordenar labels. |
 
-### Status e chamadas {#status--calls}
+### Status e chamadas {#status--calls-1}
 
 | Schema | Helper | Propósito |
 | --- | --- | --- |
@@ -454,14 +458,14 @@ Cada chave abaixo é um `schema` válido para `set` / `remove`. Schemas com um �
 | `VoipRelayAllCalls` | | Privacidade de relay-all-calls. |
 | `CallLog` | | Entradas do log de chamadas. |
 
-### Stickers {#stickers}
+### Stickers {#stickers-1}
 
 | Schema | Propósito |
 | --- | --- |
 | `FavoriteSticker` | Stickers favoritos. |
 | `RemoveRecentSticker` | Remover dos recentes. |
 
-### Business e marketing {#business--marketing}
+### Business e marketing {#business--marketing-1}
 
 | Schema | Helper | Propósito |
 | --- | --- | --- |
@@ -481,13 +485,13 @@ Cada chave abaixo é um `schema` válido para `set` / `remove`. Schemas com um �
 | `CustomPaymentMethods` / `MerchantPaymentPartner` | Métodos de pagamento. |
 | `SubscriptionsSyncV2` | Assinaturas. |
 
-### Threads de IA {#ai-threads}
+### Threads de IA {#ai-threads-1}
 
 | Schema | Propósito |
 | --- | --- |
 | `AiThreadDelete` / `AiThreadPin` / `AiThreadRename` | Gerenciamento de thread de IA. |
 
-### Configurações e sistema {#settings--system}
+### Configurações e sistema {#settings--system-1}
 
 | Schema | Propósito |
 | --- | --- |

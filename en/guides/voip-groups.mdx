@@ -205,6 +205,8 @@ await client.voip.setVideoEnabled(callId, false)  // and off
 
 `setVideoEnabled` throws on a 1:1 call, which turns video on through [`requestVideoUpgrade`](/en/guides/voip#audio-to-video-mid-call) instead.
 
+To ask one sender for a key frame, pass its stream to [`requestVideoKeyFrame`](/en/guides/voip#asking-for-a-key-frame): `client.voip.requestVideoKeyFrame(callId, frame.ssrc)`. Without the `ssrc`, every sender not asked in the last 500 ms is asked for an IDR.
+
 On a group call that is audio, `requestVideoUpgrade` asks **the server** to turn the whole call into a video call. Every member then sees `voip_call_video_upgraded`, and nothing is answered: the member who asked has its camera on once the server confirms, and every other camera stays off until its owner calls `setVideoEnabled`.
 
 ```ts

@@ -285,7 +285,7 @@ Dois eventos carregam vídeo de entrada, e você escolhe o nível que quiser:
 
 | Evento | Payload | Use quando |
 | --- | --- | --- |
-| `voip_call_inbound_video` | `{ call, frame: InboundVideoFrame }` | Você quer frames decodificáveis. `frame.data` é uma access unit Annex-B completa, já remontada a partir dos fragmentos RTP; `frame.keyFrame` sinaliza um IDR, `frame.timestamp` é o timestamp RTP de 90 kHz e `frame.ssrc` é o stream de onde ele veio, para que frames de dois remetentes nunca se misturem sem marcação. |
+| `voip_call_inbound_video` | `{ call, frame: InboundVideoFrame }` | Você quer frames decodificáveis. `frame.data` é uma access unit Annex-B completa, já remontada a partir dos fragmentos RTP; `frame.keyFrame` sinaliza um IDR, `frame.timestamp` é o timestamp RTP de 90 kHz, `frame.ssrc` é o stream de onde ele veio, para que frames de dois remetentes nunca se misturem sem marcação, e `frame.rotation` é como o remetente quer que a imagem seja girada (veja [Rotação](#rotation)). |
 | `voip_call_inbound_video_rtp` | `{ call, packet: InboundVideoRtpPacket }` | Você quer o RTP decriptado cru — `payloadType` (`97` H.264, `103` o stream de RTX/reparo), `sequenceNumber`, `timestamp`, `ssrc`, `marker`, `payload`. Útil para encaminhar, gravar ou fazer seu próprio tratamento de jitter. |
 
 ```ts
@@ -297,8 +297,40 @@ client.on('voip_call_inbound_video', ({ call, frame }) => {
 ```
 
 <Tip>
-  A recuperação de key frame é automática. Até o primeiro key frame chegar, o plugin envia feedback RTCP **PLI** e **FIR** ao peer (limitado a um a cada 300 ms), que é o que faz o celular emitir um IDR novo. Você não precisa pedir.
+  A recuperação de key frame é automática no início. Até o primeiro key frame chegar, o plugin envia feedback RTCP **PLI** e **FIR** ao peer (limitado a um a cada 300 ms), que é o que faz o celular emitir um IDR novo.
 </Tip>
+
+#### Pedindo um key frame {#asking-for-a-key-frame}
+
+Um decoder que começa numa chamada em andamento, ou que perdeu frames depois do primeiro key frame, ficaria esperando o próximo IDR periódico do peer. Desde o `@zapo-js/voip` **1.5.0**, você pode pedir um:
+
+```ts
+client.on('voip_call_inbound_video', ({ call, frame }) => {
+  if (decoderNeedsKeyFrame) {
+    client.voip.requestVideoKeyFrame(call.callId, frame.ssrc)
+  }
+})
+```
+
+<ParamField path="requestVideoKeyFrame(callId, ssrc?)" type="boolean">
+  Envia um PLI e um FIR no stream de vídeo de entrada `ssrc` (um `InboundVideoFrame.ssrc`). Sem `ssrc`, todo stream de entrada que o plane ainda acompanha recebe o pedido — numa [chamada em grupo](/pt-br/guides/voip-groups#video) isso significa todo remetente, então passe o que você precisa.
+
+  Os pedidos para um stream são espaçados em **500 ms** depois do último que saiu para ele, os automáticos incluídos. Retorna `true` quando pelo menos um pedido saiu, e `false` quando nenhum saiu: ainda não há vídeo de entrada ou o `ssrc` é desconhecido, o stream foi pedido há menos de 500 ms, a mídia [roda em outro host](/pt-br/guides/voip-media), ou nenhuma leg de relay aceitou o pacote. Lança para um `callId` desconhecido.
+</ParamField>
+
+#### Rotação {#rotation}
+
+A orientação da câmera do remetente viaja na extensão de header RTP, não no stream H.264, então uma imagem em retrato decodificada vinda de um celular pode sair de lado. Desde o `@zapo-js/voip` **1.5.0**, `frame.rotation` a carrega como um `VideoRotation`: o número de **quartos de volta para girar a imagem decodificada no sentido anti-horário** para exibi-la na vertical.
+
+| `rotation` | Gire a imagem |
+| --- | --- |
+| `0` | Já está na posição certa, sem giro. |
+| `1` | 90° no sentido anti-horário. |
+| `2` | 180°. |
+| `3` | 270° no sentido anti-horário (90° no sentido horário). |
+| `null` | O stream ainda não carregou uma rotação. |
+
+O valor é persistente por stream: um pacote sem a extensão mantém a última rotação, então ela é `null` só até a primeira chegar. O `VideoRotation` é exportado de `@zapo-js/voip` junto do `InboundVideoFrame`.
 
 <Note>
   O plugin transporta vídeo; ele não codifica nem decodifica. Produzir H.264 (e exibir o que chega) é o seu lado do contrato — `ffmpeg`, um encoder de hardware ou um stream existente. Também não há mute de vídeo no meio da chamada: `stateData.videoOff` reflete o que o peer sinaliza, e simplesmente parar de chamar `feedLiveVideo` interrompe o seu stream de saída.
@@ -460,7 +492,7 @@ Adicione `voipPlugin()` a `plugins` e estes eventos ficam disponíveis em `clien
 
 Todos os valores do `enum` são strings minúsculas — use as constantes do enum para evitar erros de digitação.
 
-### `CallState`
+### `CallState` {#callstate}
 
 | Constante | Valor string |
 | --- | --- |
@@ -472,21 +504,21 @@ Todos os valores do `enum` são strings minúsculas — use as constantes do enu
 | `CallState.OnHold` | `'on_hold'` |
 | `CallState.Ended` | `'ended'` |
 
-### `CallDirection`
+### `CallDirection` {#calldirection}
 
 | Constante | Valor string |
 | --- | --- |
 | `CallDirection.Outgoing` | `'outgoing'` |
 | `CallDirection.Incoming` | `'incoming'` |
 
-### `CallMediaType`
+### `CallMediaType` {#callmediatype}
 
 | Constante | Valor string |
 | --- | --- |
 | `CallMediaType.Audio` | `'audio'` |
 | `CallMediaType.Video` | `'video'` |
 
-### `EndCallReason`
+### `EndCallReason` {#endcallreason}
 
 | Constante | Valor string |
 | --- | --- |

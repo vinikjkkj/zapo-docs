@@ -102,6 +102,19 @@ expect(outbound.message?.conversation).toBe('hi Alice')
 
 O peer executa um handshake X3DH real, faz ratchet a cada mensagem e valida MACs — então um bug no seu handling Signal aparece do mesmo jeito que apareceria contra o próprio WhatsApp.
 
+### Stanzas de status {#status-stanzas}
+
+O servidor real entrega alguns updates de status como uma stanza `<status>` de nível superior, em vez de um `<message>`. Desde o **`@zapo-js/fake-server` 1.4.0**, passe `asStatus: true` nas opções de envio para fazer o mesmo, tanto num envio pairwise quanto num de grupo:
+
+```ts
+await alice.sendMessage(
+  { conversation: 'my status' },
+  { from: 'status@broadcast', participant: alice.jid, asStatus: true }
+)
+```
+
+Um peer criado com `enableReplayCache: true` lembra como cada mensagem saiu, então `replaySentMessage(id)` a reenvia com o mesmo tipo de stanza, `from`, `participant` e `type`. Para montar a stanza você mesmo, `buildStatus(input)` recebe a mesma entrada de `buildMessage` e retorna o nó `<status>`.
+
 ## Validando stanzas outbound {#asserting-on-outbound-stanzas}
 
 Para asserts que não precisam do ponto de vista de um peer (um `<presence>` que seu app enviou, um `<receipt>` que ele ackeou, um IQ que ele fez) inscreva-se em stanzas capturadas:

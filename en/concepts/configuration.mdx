@@ -412,6 +412,27 @@ Everything else throws on `connect()` with a message naming the problem — an u
 
 The other legs are unaffected: they still go through `fetch` and still take an undici dispatcher. See [Mobile → going through a proxy](/en/concepts/mobile#going-through-a-proxy).
 
+## Post-quantum Noise {#post-quantum-noise}
+
+<ParamField path="noisePq" type="'enable' | 'enforce'">
+  Opt-in post-quantum transport (since 1.13.0). The [Noise handshake](/en/concepts/protocol#transport--the-noise-handshake) mixes an ML-KEM-512 exchange into its keys, as the official mobile client does: `XXkem-FS` on a full handshake, `IKkem-FS` to resume, and `XXkem-FSfallback` when the server refuses the resume. Off by default.
+
+  | Mode | On a failed post-quantum handshake | Without ML-KEM-512 in the runtime |
+  | --- | --- | --- |
+  | `'enable'` | Runs classic Noise until a connection succeeds, then tries post-quantum again. | Runs classic Noise and logs one warning. |
+  | `'enforce'` | Never runs classic Noise. | `connect()` rejects before any socket opens. |
+
+  ```ts
+  new WaClient({ store, sessionId: 'default', noisePq: 'enable' }, logger)
+  ```
+</ParamField>
+
+ML-KEM-512 comes from `node:crypto` on **Node.js 24.7** and later. The resume needs the server's static post-quantum key, which arrives in the `success` node and is persisted next to `serverStaticKey` as `serverStaticPqKey` in the `auth` credentials. Without that key — on the first connect, or with a store that does not persist it yet — the post-quantum handshake is a full `XXkem-FS`.
+
+<Warning>
+  WhatsApp Web never connects with post-quantum Noise, so a **companion** with `noisePq` set is distinguishable from the web client; zapo logs a warning once. Leave it off when your companion should look like WhatsApp Web. On a [mobile primary](/en/concepts/mobile) it matches the official client.
+</Warning>
+
 ## Logout store clearing
 
 <ParamField path="logoutStoreClear" type="WaLogoutStoreClearOptions">
@@ -426,6 +447,8 @@ The other legs are unaffected: they still go through `fetch` and still take an u
   // Wipe the mailbox too (full reset)
   logoutStoreClear: { messages: true, threads: true, contacts: true }
   ```
+
+  The keys are the store domains: `auth`, `signal`, `preKey`, `session`, `identity`, `senderKey`, `appState`, `retry`, `groupMetadata`, `chatMetadata`, `deviceList`, `messages`, `messageSecret`, `threads`, `contacts` and `privacyToken`. `chatMetadata` is accepted since 1.13.0; before, the per-chat disappearing-message state was never cleared on logout.
 </ParamField>
 
 ## Logging {#logging}

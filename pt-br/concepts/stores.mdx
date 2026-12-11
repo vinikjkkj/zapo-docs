@@ -97,7 +97,7 @@ Estes mantêm o estado necessário para manter uma sessão viva. Apoie-os com um
 | --- | --- |
 | `auth` | Credenciais de pareamento e identidade do dispositivo. **Persista isto.** |
 | `signal` | Sessões do Signal (guarda-chuva sobre as sub-stores abaixo). |
-| `preKey` | Pre-keys do Signal. |
+| `preKey` | Pre-keys do Signal, e as pre-keys pós-quânticas (Kyber) desde a 1.13.0. |
 | `session` | Sessões do Signal. |
 | `identity` | Chaves de identidade do Signal. |
 | `senderKey` | Sender keys de grupo. |
@@ -311,3 +311,19 @@ createStore({
 <Warning>
   Um `WaContactStore` escrito à mão precisa ler e gravar o novo campo `WaStoredContactRecord.username` — o handle do contato sem o `@` de exibição, preenchido quando o servidor expõe um. Os pacotes in-tree `@zapo-js/store-*` migram seus schemas automaticamente ao conectar (via `ensurePgMigrations` e seus equivalentes por backend), então consumidores desses pacotes não precisam fazer nada.
 </Warning>
+
+### Pre-keys pós-quânticas {#post-quantum-pre-keys}
+
+Desde a 1.13.0, o `WaPreKeyStore` estende `Partial<WaPqPreKeyStore>`: oito métodos **opcionais** que guardam as pre-keys ML-KEM-1024 (Kyber) por trás do [PQXDH](/pt-br/concepts/protocol#post-quantum-sessions-pqxdh). Uma store de pre-keys customizada sem eles continua compilando e rodando, e o client permanece no Signal clássico. Implemente os oito para participar — o `hasPqPreKeyStore(store)` (de `zapo-js/store`) verifica todos, então um conjunto parcial conta como nenhum. O `WaPqPreKeyStore` é exportado pela raiz do pacote e o `KyberPreKeyRecord` por `zapo-js/signal`.
+
+| Método | Contrato |
+| --- | --- |
+| `putKyberPreKeys(records)` | Armazena `KyberPreKeyRecord`s (`keyId`, `keyPair`, `signature`, `lastResort?`). Falhe de forma explícita: uma chave que o servidor anuncia sem a metade privada quebra toda sessão construída sobre ela. |
+| `getKyberPreKeyById(keyId)` | Serve chaves de uso único e last-resort da mesma forma. |
+| `consumeKyberPreKeyById(keyId)` | Remove e retorna uma chave de uso único de forma **atômica**; retorna uma chave last-resort e a mantém. |
+| `removeKyberPreKeys(keyIds)` | Apaga por id, incluindo chaves last-resort (rollback de um upload que falhou). |
+| `getLatestKyberLastResortKey()` | A chave last-resort com o maior id, ou `null`. |
+| `reserveKyberPreKeyIds(count)` | Reserva `count` ids consecutivos de um contador persistido (voltando ao início em `16777215`) e retorna o primeiro. |
+| `getPqMigrated()` / `setPqMigrated(value)` | Se o servidor aceitou o conjunto completo de chaves pós-quânticas. |
+
+As stores in-tree implementam esses métodos: `store-sqlite` e `store-redis` a partir da **1.4.0**, `store-postgres`, `store-mysql` e `store-mongo` a partir da **1.3.0**, e a store em memória. As SQL adicionam uma tabela `signal_kyber_prekey` por meio de uma migration; os mesmos releases também persistem `serverStaticPqKey` nas credenciais de `auth` para o [Noise pós-quântico](/pt-br/concepts/configuration#post-quantum-noise).

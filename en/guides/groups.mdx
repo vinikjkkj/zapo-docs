@@ -112,14 +112,21 @@ const info = await client.group.queryGroupInviteInfo('AbCdEf...')
 console.log(info.subject, info.size, info.desc)
 // info.participants is a trimmed sample — not the full roster.
 // Call queryGroupMetadata after joining for everyone.
+// info.hasPendingMembershipRequest: you already asked to join and wait for approval.
 
 // Fetch the current invite code for a group you admin — does NOT rotate it.
 const code = await client.group.queryInviteCode(groupJid)
 console.log('current invite:', `https://chat.whatsapp.com/${code}`)
 
-// Join via invite code — returns the joined group's metadata
-const joined = await client.group.joinGroupViaInvite('AbCdEf...')
-console.log(joined.jid, joined.participants.length)
+// Join via invite code
+const joined = await client.group.joinGroupViaLink('AbCdEf...')
+if (joined.status === 'joined') {
+  const meta = await client.group.queryGroupMetadata(joined.groupJid)
+  console.log(meta.subject, meta.participants.length)
+} else {
+  // 'pending': the group requires admin approval and your request was filed
+  console.log('waiting for approval in', joined.groupJid)
+}
 
 // Rotate the invite — returns the freshly-issued code
 const { code: rotated, affectedParticipants } = await client.group.revokeInvite(groupJid)
@@ -131,6 +138,21 @@ console.log('new invite:', `https://chat.whatsapp.com/${rotated}`)
 <Note>
   `queryInviteCode` and `revokeInvite` are admin-only — non-admins receive a `403 not-authorized`.
 </Note>
+
+### Joining with a link
+
+`joinGroupViaLink(code)` resolves to a `WaGroupJoinViaLinkResult`, `{ status, groupJid }`:
+
+| `status` | Meaning |
+| --- | --- |
+| `'joined'` | You are a member now. The result carries only the JID, as the server's answer does — call `queryGroupMetadata(groupJid)` for the subject and the participants. |
+| `'pending'` | The group requires admin approval. Your request is filed, and the approval arrives later as a [`group` event](#group-events). |
+
+It throws when the code is expired or revoked, when the group is full, and on `409 conflict` — you are already a member, or you already have a pending request. Check `hasPendingMembershipRequest` on `queryGroupInviteInfo(code)` before you join to skip a join that would fail with `409`; `cancelMembershipRequests` withdraws the pending request.
+
+<Warning>
+  `joinGroupViaInvite` is **deprecated** since 1.12.0. It still works for an open group, but it rejects a group that requires approval with a generic `expected <group>` error, because the server answers with `<membership_approval_request>` instead of `<group>`. The metadata it returns is also nearly empty: the server's answer carries only the group JID. Move to `joinGroupViaLink`.
+</Warning>
 
 ## Leaving
 
@@ -153,6 +175,8 @@ await client.group.rejectMembershipRequests(groupJid, [requesterJid])
 // Cancel your own pending request
 await client.group.cancelMembershipRequests(groupJid, [myJid])
 ```
+
+On the requester's side, [`joinGroupViaLink`](#joining-with-a-link) resolves with `status: 'pending'` when it files a request.
 
 ## Communities
 
@@ -232,7 +256,7 @@ client.on('group_history_bundle', (event) => {
 })
 ```
 
-The receiver verifies this account is in `historyReceivers` before spending a CDN fetch, drops stubs / foreign-chat / age-expired / ephemeral-expired entries, persists the rest, and emits `group_history_bundle`. Out-of-window pins ride along exempt from the age cutoff. Window limits come from the server-synced AB props, not hardcoded defaults.
+The receiver verifies this account is in `historyReceivers` before spending a CDN fetch, drops stubs / foreign-chat / age-expired / ephemeral-expired entries, persists the rest, and emits `group_history_bundle`. Out-of-window pins ride along exempt from the age cutoff. Window limits come from the server-synced AB props, not hardcoded defaults. When the server has not sent the age cutoff (`group_history_messages_time_limit_receiver_enforcement_secs`), it defaults to 45 days (14 days before 1.12.1).
 
 Bundles derive their media keys from a `Group History` HKDF context — distinct from history sync's `WhatsApp History Keys`. Bundles addressed to other members are dropped either way.
 

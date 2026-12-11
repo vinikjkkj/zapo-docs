@@ -11,7 +11,7 @@ Estas docs são feitas para serem consumidas diretamente por agentes de IA, ent�
   Esta página é sobre o MCP da **documentação** — expondo as páginas do zapo.to para seu assistente. Ela **não** é sobre o [`@zapo-js/mcp-server`](/pt-br/dev-tools#mcp-server), que é a ferramenta de dev que controla um `WaClient` ao vivo a partir de um agente. Objetivos diferentes, setup diferente, e você pode usar os dois juntos.
 </Note>
 
-## Escolha um caminho
+## Escolha um caminho {#pick-a-path}
 
 <CardGroup cols={3}>
   <Card title="Botão contextual" icon="hand-pointer">
@@ -27,7 +27,7 @@ Estas docs são feitas para serem consumidas diretamente por agentes de IA, ent�
 
 ---
 
-## Botões contextuais
+## Botões contextuais {#contextual-buttons}
 
 Toda página em [zapo.to](https://zapo.to) tem um menu perto do título que permite:
 
@@ -40,7 +40,7 @@ Melhor para uma pergunta pontual sobre uma única página.
 
 ---
 
-## Servidor MCP
+## Servidor MCP {#mcp-server}
 
 Para trabalho contínuo — construir uma integração, depurar um evento, planejar uma migração do Baileys — registre as docs como um servidor MCP de longa duração. O agente passa a buscar e carregar páginas sozinho, sem você copiar e colar.
 
@@ -50,13 +50,13 @@ O endpoint é:
 https://zapo.to/mcp
 ```
 
-### Claude Code
+### Claude Code {#claude-code}
 
 ```bash
 claude mcp add zapo-docs --scope user --transport http https://zapo.to/mcp
 ```
 
-### Cursor
+### Cursor {#cursor}
 
 Adicione em `~/.cursor/mcp.json` (ou no `.cursor/mcp.json` local do workspace):
 
@@ -70,7 +70,7 @@ Adicione em `~/.cursor/mcp.json` (ou no `.cursor/mcp.json` local do workspace):
 }
 ```
 
-### Outros clientes
+### Outros clientes {#other-clients}
 
 Qualquer cliente compatível com MCP (Windsurf, Zed, Continue, agentes próprios construídos sobre o [spec do MCP](https://modelcontextprotocol.io)) consegue se conectar à mesma URL — consulte a doc do seu cliente para a sintaxe exata de registro. O servidor expõe ferramentas de busca e leitura de páginas.
 
@@ -80,7 +80,7 @@ Qualquer cliente compatível com MCP (Windsurf, Zed, Continue, agentes próprios
 
 ---
 
-## llms.txt
+## llms.txt {#llmstxt}
 
 Para ferramentas que ainda não suportam MCP, o mesmo corpus é publicado em texto estático seguindo a convenção [llms.txt](https://llmstxt.org):
 

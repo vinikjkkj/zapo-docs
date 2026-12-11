@@ -97,7 +97,7 @@ These hold the state required to keep a session alive. Back them with a durable 
 | --- | --- |
 | `auth` | Pairing credentials and device identity. **Persist this.** |
 | `signal` | Signal sessions (umbrella over the sub-stores below). |
-| `preKey` | Signal pre-keys. |
+| `preKey` | Signal pre-keys, and the post-quantum (Kyber) pre-keys since 1.13.0. |
 | `session` | Signal sessions. |
 | `identity` | Signal identity keys. |
 | `senderKey` | Group sender keys. |
@@ -311,3 +311,19 @@ createStore({
 <Warning>
   A hand-written `WaContactStore` needs to read and write the new `WaStoredContactRecord.username` field — the contact handle without the display-only `@`, populated when the server surfaces one. The in-tree `@zapo-js/store-*` packages migrate their schemas automatically on connect (via `ensurePgMigrations` and its per-backend siblings), so consumers of those packages do not need to do anything.
 </Warning>
+
+### Post-quantum pre-keys {#post-quantum-pre-keys}
+
+Since 1.13.0, `WaPreKeyStore` extends `Partial<WaPqPreKeyStore>`: eight **optional** methods that keep the ML-KEM-1024 (Kyber) pre-keys behind [PQXDH](/en/concepts/protocol#post-quantum-sessions-pqxdh). A custom pre-key store without them still compiles and runs, and the client stays on classic Signal. Implement all eight to take part — `hasPqPreKeyStore(store)` (from `zapo-js/store`) checks every one, so a partial set counts as none. `WaPqPreKeyStore` is exported from the package root and `KyberPreKeyRecord` from `zapo-js/signal`.
+
+| Method | Contract |
+| --- | --- |
+| `putKyberPreKeys(records)` | Store `KyberPreKeyRecord`s (`keyId`, `keyPair`, `signature`, `lastResort?`). Fail loudly: a key the server advertises without its private half breaks every session built on it. |
+| `getKyberPreKeyById(keyId)` | Serve one-time and last-resort keys alike. |
+| `consumeKyberPreKeyById(keyId)` | Remove and return a one-time key **atomically**; return a last-resort key and keep it. |
+| `removeKyberPreKeys(keyIds)` | Delete by id, last-resort keys included (rollback of a failed upload). |
+| `getLatestKyberLastResortKey()` | The last-resort key with the highest id, or `null`. |
+| `reserveKyberPreKeyIds(count)` | Reserve `count` consecutive ids from a persisted counter (wrapping at `16777215`) and return the first. |
+| `getPqMigrated()` / `setPqMigrated(value)` | Whether the server accepted the full post-quantum key set. |
+
+The in-tree stores implement them: `store-sqlite` and `store-redis` from **1.4.0**, `store-postgres`, `store-mysql` and `store-mongo` from **1.3.0**, and the memory store. The SQL ones add a `signal_kyber_prekey` table through a migration; the same releases also persist `serverStaticPqKey` in the `auth` credentials for [post-quantum Noise](/en/concepts/configuration#post-quantum-noise).

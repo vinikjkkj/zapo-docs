@@ -106,6 +106,10 @@ Você também pode passar um array de eventos, ou endereçá-lo manualmente por 
 await client.message.sendReceipt(chatJid, [id1, id2], { type: 'read' })
 ```
 
+<Warning>
+  Antes da **1.12.0**, um recibo para vários ids descartava o **segundo**: um recibo de leitura para `[A, B, C]` saía só para `A` e `C`, e `[A, B]` só para `A`. O servidor aceitava a stanza, então nada falhava — uma mensagem apenas continuava não lida do lado do remetente. As duas formas de `sendReceipt` foram afetadas; atualize se você agrupa recibos em lote.
+</Warning>
+
 ## Chamadas {#calls}
 
 <Badge color="gray" icon="eye">Read-only</Badge>
@@ -157,9 +161,13 @@ client.on('message', async (event) => {
 })
 ```
 
+<Note>
+  Desde a **1.13.0**, os addons de mensagens que esta conta enviou de **outro device** num chat 1:1 também são descriptografados — por exemplo, o voto de um contato numa enquete que você criou no celular, ou uma edição que você fez lá numa das suas mensagens. O autor armazenado da sua própria mensagem 1:1 costumava ser o peer, então a chave do addon nunca batia e o addon se perdia.
+</Note>
+
 ## Recuperando mensagens indisponíveis {#recovering-unavailable-messages}
 
-Algumas stanzas `<message>` chegam como placeholder `<unavailable/>` em vez de corpo criptografado — uma view-once consumida, uma mensagem hosted ou bot que o servidor não conseguiu fazer fanout, ou um placeholder de fanout simples cujo primário ainda tem o plaintext. As quatro variantes aparecem no evento [`message_unavailable`](/pt-br/concepts/events#unavailable-messages) com discriminador `kind`.
+Algumas stanzas `<message>` chegam como placeholder `<unavailable/>` em vez de corpo criptografado — uma view-once consumida, uma mensagem de um chat restrito que só o celular primário consegue exibir, uma mensagem hosted ou bot que o servidor não conseguiu fazer fanout, ou um placeholder de fanout simples cujo primário ainda tem o plaintext. As cinco variantes aparecem no evento [`message_unavailable`](/pt-br/concepts/events#unavailable-messages) com discriminador `kind`.
 
 Placeholders de fanout simples (`kind === 'other'`) são **recuperáveis**: a lib enfileira uma peer request `PLACEHOLDER_MESSAGE_RESEND` ao device primário, e o payload recuperado chega depois como evento `message` normal, com o mesmo `key.id`. Os consumidores sabem que precisam esperar por ele via `resendRequested`:
 
@@ -172,7 +180,7 @@ client.on('message_unavailable', (event) => {
 })
 ```
 
-A recuperação é best-effort — a request enfileirada não é persistida, então uma peer message que falha não é retentada. `resendRequested` é `false` para os kinds não recuperáveis (`'view_once'`, `'hosted'`, `'bot'`), para stanzas além da janela de idade do servidor (dirigida pela AB prop `placeholder_message_resend_maximum_days_limit`, não pelos 30 dias hardcoded de antes) e em sessões mobile-primary (não há outro device para pedir). A lib **não** dá timeout no resend pendente — um primário de verdade pode responder além do padrão de 30s de peer-request; o wa-web se comporta do mesmo jeito.
+A recuperação é best-effort — a request enfileirada não é persistida, então uma peer message que falha não é retentada. `resendRequested` é `false` para os kinds não recuperáveis (`'view_once'`, `'sender_drop'`, `'hosted'`, `'bot'`), para stanzas além da janela de idade do servidor (dirigida pela AB prop `placeholder_message_resend_maximum_days_limit`, não pelos 30 dias hardcoded de antes) e em sessões mobile-primary (não há outro device para pedir). A lib **não** dá timeout no resend pendente — um primário de verdade pode responder além do padrão de 30s de peer-request; o wa-web se comporta do mesmo jeito.
 
 ### A escada de retry vem primeiro {#the-retry-ladder-comes-first}
 

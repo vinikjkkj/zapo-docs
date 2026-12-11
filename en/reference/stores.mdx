@@ -173,6 +173,7 @@ const redis = createRedisStore({
 | `keyPrefix` | `string` | Prefix for all keys. |
 | `cacheTtlMs` | object | Cache TTLs. |
 | `storeTtlMs` | object | Opt-in per-domain TTL on the otherwise-persistent stores (see [Per-domain store TTL](#per-domain-store-ttl)). |
+| `scanCount` | `number` | `COUNT` hint for the `SCAN` passes `clear()` runs (default `1000`, since 1.4.0). Raise it on a large keyspace to cut round trips; each call then walks more keys in one slice of the Redis main thread. Must be a positive integer. |
 
 ### Per-domain store TTL
 
@@ -198,6 +199,18 @@ Two semantics, by domain kind:
 <Warning>
   `auth` has no TTL knob on purpose: expiring login credentials would log the device out. Pick a crypto TTL longer than your worst idle window — an idle session beyond that window evicts the Signal / app-state keys and forces a re-handshake or re-sync. Non-positive `ttlMs` values are rejected at construction.
 </Warning>
+
+### Clearing a session
+
+`clear()` runs **one** `SCAN` pass per store (none for `auth` and `signal`, whose keys are fixed) and removes the keys with `UNLINK` in pipelined chunks of 500, so a large set does not block Redis the way `DEL` does. Since 1.4.0, a full clear of a 3.76 M-key keyspace takes about 53 k `SCAN` calls instead of 490 k.
+
+<Warning>
+  The session id and `keyPrefix` are matched **literally** in every `SCAN` pattern since 1.4.0. Before, an id such as `cliente*`, `a?` or `user[1]` was read as a glob, so `clear()` could delete another session's keys and `threads.list()`, `appState.exportData()` and `senderKey.deleteDeviceSenderKey()` could read or change them. A `:` in the session id is still ambiguous in the key layout — use ids without it.
+</Warning>
+
+### Redis versions
+
+The package needs Redis **4.0** (multi-field `HSET`), and `clear()` needs `SCAN` (2.8). With a store TTL, a read that slides the expiry is one `GETEX … PX` (Redis 6.2); on an older server or a proxy without `GETEX`, the store falls back to `GET` + `PEXPIRE` and retries the read, and `UNLINK` falls back to `DEL` the same way. The fallback is detected once per `ioredis` connection.
 
 Requires the `ioredis` peer dependency.
 

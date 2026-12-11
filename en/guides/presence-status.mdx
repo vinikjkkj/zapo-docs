@@ -81,6 +81,24 @@ await client.status.send({
 })
 ```
 
+### Receiving statuses
+
+Your contacts' statuses arrive on the regular [`message`](/en/concepts/events#messages) event, with `key.remoteJid` set to `status@broadcast` (or to the group, for a group status). The server delivers some of them as a top-level `<status>` stanza instead of a `<message>`; since **1.13.0** zapo decrypts those too and acks them with `class="status"`.
+
+```ts
+import { isStatusBroadcastJid } from 'zapo-js'
+
+client.on('message', (event) => {
+  if (isStatusBroadcastJid(event.key.remoteJid)) {
+    console.log('status from', event.key.participant)
+  }
+})
+```
+
+<Note>
+  Before 1.13.0 a `<status>` stanza got no ack, so the server redelivered it at every connect and recycled the stream about 50 minutes later. If your sessions restart on a steady schedule, upgrade.
+</Note>
+
 ### Status privacy & mute
 
 ```ts

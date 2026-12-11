@@ -27,7 +27,7 @@ Veja [Configuração](/pt-br/concepts/configuration) para todas as opções.
 
 ### Ignorando stanzas inbound {#ignoring-inbound-stanzas}
 
-`client.ignoreKey(input)` descarta stanzas `<message>`, `<receipt>`, `<notification>`, `<presence>`, `<chatstate>` e `<call>` que casam antes de qualquer handler — incluindo os caminhos de persistência e decifragem — ver. O coordinator ainda envia o ack apropriado para o servidor parar de re-entregar.
+`client.ignoreKey(input)` descarta stanzas `<message>`, `<receipt>`, `<notification>`, `<presence>`, `<chatstate>` e `<call>` que casam antes de qualquer handler — incluindo os caminhos de persistência e decifragem — ver. O coordinator ainda envia o ack apropriado para o servidor parar de re-entregar. Uma stanza `<status>` de nível superior conta como `message` aqui (`kind`, `only`), e uma descartada recebe ack quando traz `id`, `from` e `type`.
 
 <Warning>
   **Mensagens `category='peer'` vindas dos seus próprios devices nunca são descartadas**, diga o filtro o que disser. Elas carregam tráfego de protocolo entre os devices da conta — compartilhamento de chave de app-state, history sync, respostas de PDO — então um filtro que casava com o seu próprio JID (`{ fromMe: true }` é o comum) engolia o compartilhamento de chave de app-state, deixando as collections travadas numa chave ausente e re-pedindo ela a cada sync.
@@ -204,7 +204,7 @@ O `WaIgnoreKeyContext` carrega os mesmos campos contra os quais o descriptor cas
 | --- | --- | --- |
 | `queryGroupMetadata` | `(groupJid) => Promise<WaGroupMetadata>` | Metadados completos do grupo. |
 | `queryAllGroups` | `() => Promise<readonly WaGroupMetadata[]>` | Todos os grupos dos quais a conta participa. |
-| `queryGroupInviteInfo` | `(code) => Promise<WaGroupInviteInfo>` | Preview de um código de convite (assunto, tamanho, ephemeral, descrição, amostra reduzida de participantes). |
+| `queryGroupInviteInfo` | `(code) => Promise<WaGroupInviteInfo>` | Preview de um código de convite (assunto, tamanho, ephemeral, descrição, amostra reduzida de participantes). `hasPendingMembershipRequest` é `true` quando você já pediu para entrar e aguarda aprovação. |
 | `createGroup` | `(subject, participants, options?) => Promise<WaGroupMetadata>` | Cria um grupo (você é adicionado automaticamente como admin; não inclua seu próprio JID). Retorna o metadata do novo grupo. |
 | `setSubject` | `(groupJid, subject) => Promise<void>` | Renomeia. |
 | `setDescription` | `(groupJid, description\|null, prevDescId?) => Promise<void>` | Define/limpa a descrição. |
@@ -218,7 +218,8 @@ O `WaIgnoreKeyContext` carrega os mesmos campos contra os quais o descriptor cas
 | `leaveGroup` | `(groupJids) => Promise<void>` | Sai de um ou mais grupos (em lote). |
 | `queryInviteCode` | `(groupJid) => Promise<string>` | Busca o código de convite atual (o segmento de caminho de `chat.whatsapp.com/<code>`) **sem** rotacioná-lo. Operação de admin — não-admins recebem `403 not-authorized`. |
 | `revokeInvite` | `(groupJid) => Promise<WaRevokeInviteResult>` | Rotaciona o código de convite — todo link `chat.whatsapp.com/<code>` antigo para de funcionar. Retorna o novo `code` mais `affectedParticipants`. |
-| `joinGroupViaInvite` | `(code) => Promise<WaGroupMetadata>` | Entra via código. Lança se expirado/revogado/lotado/já for membro. Retorna o metadata do grupo. |
+| `joinGroupViaLink` | `(code) => Promise<WaGroupJoinViaLinkResult>` | Entra via código. Resolve `{ status: 'joined' \| 'pending', groupJid }` — `'pending'` quando o grupo exige aprovação de um admin. Lança se expirado/revogado/lotado, ou em `409` (já é membro ou já está pendente). Veja [Entrando com um link](/pt-br/guides/groups#joining-with-a-link). |
+| `joinGroupViaInvite` | `(code) => Promise<WaGroupMetadata>` | **Deprecado** — use `joinGroupViaLink`. Falha em um grupo que exige aprovação, e o metadata traz pouco além do JID. |
 | `createCommunity` | `(subject, options?) => Promise<WaGroupMetadata>` | Cria uma comunidade (requer solicitação a menos que `membershipApprovalMode: 'open'`). |
 | `deactivateCommunity` | `(communityJid) => Promise<void>` | Exclui uma comunidade. |
 | `linkSubGroups` / `unlinkSubGroups` | `(communityJid, jids, options?) => Promise<…>` | Vincula / desvincula sub-grupos (`removeOrphanedMembers` remove membros órfãos). |
@@ -265,9 +266,9 @@ O `WaIgnoreKeyContext` carrega os mesmos campos contra os quais o descriptor cas
 | `fetchAdminInfo` | `(jid) => Promise<WaNewsletterAdminInfo>` | Visão de metadados restrita a admins. |
 | `fetchAdminCapabilities` | `(jid) => Promise<ReadonlySet<WaNewsletterCapability>>` | Capabilities concedidas à conta. |
 | `fetchFollowers` | `(jid, options?) => Promise<WaNewsletterFollowersPage>` | Lista paginada de seguidores. |
-| `fetchInsights` | `(jid, metrics) => Promise<… \| null>` | Analytics de admin. |
+| `fetchInsights` | `(jid, metrics) => Promise<… \| null>` | Analytics de admin. Os ids de métrica saem como strings; números ainda são aceitos e convertidos em string. |
 | `fetchReports` | `() => Promise<… \| null>` | Denúncias de moderação contra canais que você possui. |
-| `fetchPendingInvites` | `(jid) => Promise<readonly string[]>` | JIDs de convites de admin pendentes. |
+| `fetchPendingInvites` | `(jid) => Promise<readonly string[]>` | Convites de admin pendentes, como o user id de cada convidado (não mais o número de telefone, que a query deixou de selecionar na 1.12.1). |
 | `fetchEnforcements` | `(jid) => Promise<… \| null>` | Estado de aplicação de moderação. |
 | `fetchPollVoters` | `(input) => Promise<ReadonlyMap<string, readonly WaNewsletterPollVoter[]>>` | Votantes da enquete agrupados por opção. |
 | `fetchMessageReactionSenders` | `(input) => Promise<readonly WaNewsletterReactionSenders[]>` | Remetentes de reações agrupados por emoji. |
@@ -332,7 +333,7 @@ O `WaIgnoreKeyContext` carrega os mesmos campos contra os quais o descriptor cas
 | `deleteUsername` | `() => Promise<boolean>` | Exclui seu username. |
 | `checkUsernameAvailability` | `(username) => Promise<WaUsernameAvailabilityResult>` | Disponibilidade + sugestões. |
 | `setUsernameKey` | `(pin) => Promise<boolean>` | Define o PIN de recuperação do username. Lança antes de qualquer round-trip quando `pin` não tem exatamente 4 dígitos. |
-| `getAboutStatus` | `(jid) => Promise<string \| null>` | Texto "Sobre" via MEX. |
+| `getAboutStatus` | `(jid) => Promise<string \| null>` | **Deprecado** — use `getStatus`. Texto "Sobre", lido via `getStatus` desde que o WhatsApp Web abandonou a query MEX; retorna `null` onde `getStatus` retorna uma string vazia. |
 | `getLidsByPhoneNumbers` | `(phoneNumbers) => Promise<readonly SignalLidSyncResult[]>` | Resolve [LIDs](/pt-br/concepts/identities#mapping-a-phone-number-to-its-lid) para números de telefone. Cada resultado carrega um `status` (`'in'`, `'out'`, `'invalid'`, `'error'`, `'unanswered'`) que separa um negativo real de uma consulta que falhou. |
 
 ---

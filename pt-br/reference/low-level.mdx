@@ -93,7 +93,7 @@ client.lowlevel.unregisterIncomingHandler(registration) // retorna boolean
 
 ## Filtrando stanzas recebidas {#filtering-inbound-stanzas}
 
-Um **filtro de stanza** roda antes dos handlers tipados. Retorne `true` para **descartar** uma stanza por completo. O zapo ainda envia o ack apropriado para `message`/`receipt`/`notification`, então o servidor para de reentregá-la.
+Um **filtro de stanza** roda antes dos handlers tipados. Retorne `true` para **descartar** uma stanza por completo. O zapo ainda envia o ack apropriado para `message`/`receipt`/`notification`/`status`, então o servidor para de reentregá-la.
 
 ```ts
 const unregister = client.lowlevel.registerIncomingStanzaFilter((node) => {
@@ -117,3 +117,58 @@ const unregister = client.lowlevel.registerIncomingStanzaFilter((node) => {
 <Tip>
   Os nodes recebidos também são observáveis em modo somente leitura via os [eventos](/pt-br/concepts/events#debug-events) `debug_transport_node_in` / `debug_transport_node_out` — útil para descobrir formatos de stanza antes de escrever um handler.
 </Tip>
+
+## Respostas MEX argo {#mex-argo-responses}
+
+Algumas respostas [MEX](/pt-br/reference/glossary#mex) chegam como `<result format="argo">`, uma codificação binária compacta que, ao contrário do JSON, **não carrega schema**: o mesmo byte é um booleano, um tamanho ou o tamanho de uma string, dependendo do campo que está sendo lido. Desde a 1.12.0, o zapo as decodifica por conta própria percorrendo o **wire type** da operação — o peer opcional `argo-codec` não existe mais, e o decoder dele falhava em qualquer resposta com dados.
+
+A tabela embutida cobre as operações que a API tipada lê como argo, `FetchReachoutTimelock` e `FetchNewChatMessageCappingInfo` (por trás de `client.message.getReachoutTimelock()` e `getNewChatMessageCapping()`). Qualquer outra operação respondida em argo lança:
+
+```text
+mex/<Operation> argo response has no known wire type; register one with registerMexArgoWireType('<Operation>', ...)
+```
+
+Ensine o decoder sobre essa operação com `registerMexArgoWireType`. Um wire type registrado tem prioridade sobre um embutido:
+
+```ts
+import { listMexArgoWireTypeNames, registerMexArgoWireType, type WaArgoWire } from 'zapo-js'
+
+// O formato que o WhatsApp Android usa para uma query: { data, errors?, extensions? },
+// com cada escalar dentro de um bloco identificado pelo seu tipo GraphQL
+const wire: WaArgoWire = {
+  type: 'RECORD',
+  fields: [
+    {
+      name: 'data',
+      omittable: false,
+      of: {
+        type: 'NULLABLE',
+        of: {
+          type: 'RECORD',
+          fields: [
+            {
+              name: 'xwa2_example',
+              omittable: false,
+              of: {
+                type: 'NULLABLE',
+                of: { type: 'BLOCK', key: 'String', dedupe: true, of: { type: 'STRING' } }
+              }
+            }
+          ]
+        }
+      }
+    },
+    { name: 'errors', omittable: true, of: { type: 'ARRAY', of: { type: 'ERROR' } } },
+    { name: 'extensions', omittable: true, of: { type: 'EXTENSIONS' } }
+  ]
+}
+
+registerMexArgoWireType('FetchExample', wire)
+console.log(listMexArgoWireTypeNames()) // nomes das operações embutidas + registradas
+```
+
+`WaArgoWire` é uma union em `type`: os escalares `STRING`, `BOOLEAN`, `VARINT`, `FLOAT64`, `BYTES`, `DESC`, `ERROR`, `PATH`, `EXTENSIONS`; `FIXED` com um `length`; `NULLABLE` e `ARRAY` envolvendo `of`; `RECORD` com `fields` (`WaArgoWireField`: `name`, `of`, `omittable`); e `BLOCK` com `of`, uma `key` e `dedupe`. Ele espelha os wire types que o WhatsApp Android embute para cada operação — copie a entrada da operação de lá, como faz a tabela embutida, em vez de adivinhá-la a partir de um payload.
+
+<Warning>
+  O wire type precisa casar exatamente com o payload. Uma divergência falha com `mex/<Operation> argo decode failed: …` em vez de produzir uma árvore de valores errada, e o mesmo vale para um rótulo booleano diferente de `0` ou `1` e para um stream malformado.
+</Warning>

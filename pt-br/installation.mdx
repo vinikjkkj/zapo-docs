@@ -10,6 +10,8 @@ icon: "download"
   O `zapo` requer **Node.js `>= 20.9.0`**. O pacote entrega builds duais ESM/CJS e tipos TypeScript completos.
 </Info>
 
+As funcionalidades pós-quânticas — o [PQXDH](/pt-br/concepts/protocol#post-quantum-sessions-pqxdh) para sessões 1:1 e o [Noise pós-quântico](/pt-br/concepts/configuration#post-quantum-noise) opt-in — precisam do ML-KEM do `node:crypto`, que vem com o **Node.js 24.7** e posteriores. Em um runtime mais antigo, ou no Bun, o zapo continua na criptografia clássica e nada mais muda.
+
 ## Instale o pacote principal {#install-the-core-package}
 
 <CodeGroup>
@@ -99,6 +101,10 @@ npm install @zapo-js/store-mongo mongodb
   Você também pode rodar sem backend algum — a store em **memória** embutida funciona de imediato e é ótima para testes. Ela apenas não sobrevive a um restart do processo, então você teria que reparear a cada boot.
 </Note>
 
+<Warning>
+  Os releases de store que persistem as chaves pós-quânticas — `store-sqlite` e `store-redis` **1.4.0**, `store-postgres`, `store-mysql` e `store-mongo` **1.3.0** — exigem **`zapo-js` `^1.13.0`**. Atualize o core junto com a store. As stores SQL adicionam a nova tabela e as novas colunas por meio de uma migration que roda sozinha na primeira vez que a store é usada.
+</Warning>
+
 ## Peer dependencies opcionais {#optional-peer-dependencies}
 
 Instale-as apenas se você usar a funcionalidade correspondente:
@@ -113,15 +119,14 @@ npm install pino pino-pretty
 npm install ws
 ```
 
-```bash Mobile connections
-npm install argo-codec
-```
-
 </CodeGroup>
 
 - **`pino` + `pino-pretty`** — necessários apenas se você usar [`createPinoLogger`](/pt-br/concepts/configuration#logging). Sem eles, o `ConsoleLogger` embutido é usado.
 - **`ws`** — necessário apenas para rotear o WebSocket através de um **proxy**. O `WebSocket` nativo do runtime não consegue receber um `Agent`/dispatcher HTTP, então o `zapo` recorre ao `ws` para a perna `proxy.ws`. Sem um proxy, o `WebSocket` embutido é usado e você não precisa deste pacote.
-- **`argo-codec`** — necessário apenas para conexões **mobile** (por enquanto). O fluxo companion padrão (QR / código de pareamento) não o usa.
+
+<Note>
+  O `argo-codec` não é mais uma peer dependency. Desde a 1.12.0 o zapo decodifica por conta própria as respostas MEX `argo` (veja [Respostas MEX argo](/pt-br/reference/low-level#mex-argo-responses)), então você pode desinstalá-lo.
+</Note>
 
 ## Enviando mídia {#sending-media}
 

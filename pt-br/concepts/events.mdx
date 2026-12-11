@@ -59,7 +59,7 @@ Veja [Reconexão](/pt-br/guides/reconnection) para o padrão de tratamento.
 
 | Evento | Payload | Descrição |
 | --- | --- | --- |
-| `message` | `WaIncomingMessageEvent` | Uma stanza `<message>` inbound foi descriptografada. Um payload que carrega **apenas** uma distribuição de sender key e o `messageContextInfo` dela é encanamento de protocolo, não uma mensagem, e não é emitido (desde a 1.11.0). |
+| `message` | `WaIncomingMessageEvent` | Uma stanza `<message>` inbound foi descriptografada. Um payload que carrega **apenas** uma distribuição de sender key e o `messageContextInfo` dela é encanamento de protocolo, não uma mensagem, e não é emitido (desde a 1.11.0). Um status que o servidor entrega como uma stanza `<status>` de nível superior, em vez de uma `<message>`, também é descriptografado e emitido aqui, a partir de `status@broadcast` ou do grupo (desde a 1.13.0). |
 | `message_send` | `WaOutgoingMessageEvent` | Uma mensagem outbound que este client está enviando, com o `Proto.IMessage` descriptografado — a contrapartida simétrica do `message`. Permite que plugins / loggers observem forwards, reações, polls, mídia que a stanza de wire esconde. |
 | `message_addon` | `WaIncomingAddonEvent` | Reações, votos em enquetes, comentários (addons descriptografados). |
 | `message_protocol` | `WaIncomingProtocolMessageEvent` | Mensagens de protocolo (edições, revogações, …). |
@@ -71,11 +71,11 @@ Veja [Recebendo mensagens](/pt-br/guides/receiving-messages) para detalhes do pa
 
 ### Mensagens indisponíveis {#unavailable-messages}
 
-Algumas stanzas `<message>` recebidas carregam um marcador `<unavailable/>` no lugar de um corpo criptografado — uma view-once cujo conteúdo já foi consumido, uma mensagem hosted/bot que o servidor não conseguiu fazer fanout, ou um placeholder de fanout simples que o dispositivo primário ainda pode reenviar. Não há nada para decifrar na stanza em si, mas a chegada é informação útil (audit logs, linha "esta mensagem não está mais disponível" na UI, ou aguardar o resend chegar). A lib ackeia e emite um evento tipado `message_unavailable` com discriminador `kind`:
+Algumas stanzas `<message>` recebidas carregam um marcador `<unavailable/>` no lugar de um corpo criptografado — uma view-once cujo conteúdo já foi consumido, uma mensagem de um chat restrito que só o telefone primário consegue mostrar, uma mensagem hosted/bot que o servidor não conseguiu fazer fanout, ou um placeholder de fanout simples que o dispositivo primário ainda pode reenviar. Não há nada para decifrar na stanza em si, mas a chegada é informação útil (audit logs, linha "esta mensagem não está mais disponível" na UI, ou aguardar o resend chegar). A lib ackeia e emite um evento tipado `message_unavailable` com discriminador `kind`:
 
 ```ts
 client.on('message_unavailable', (event) => {
-  // event.kind: 'view_once' | 'hosted' | 'bot' | 'other'
+  // event.kind: 'view_once' | 'sender_drop' | 'hosted' | 'bot' | 'other'
   console.log('indisponível', event.kind, 'resendRequested?', event.resendRequested,
     'de', event.key.remoteJid, 'id', event.key.id)
 })
@@ -83,7 +83,7 @@ client.on('message_unavailable', (event) => {
 
 | Campo | Tipo | Notas |
 | --- | --- | --- |
-| `kind` | `'view_once' \| 'hosted' \| 'bot' \| 'other'` | Qual variante o servidor sinalizou. `'other'` é um placeholder de fanout simples — o único kind recuperável. |
+| `kind` | `'view_once' \| 'sender_drop' \| 'hosted' \| 'bot' \| 'other'` | Qual variante o servidor sinalizou. `'sender_drop'` (desde a 1.12.1) é uma mensagem de um chat restrito que só pode ser mostrada no telefone primário; antes, era reportada como `'other'` e enfileirava um resend que o WhatsApp Web nunca pede. `'other'` é um placeholder de fanout simples — o único kind recuperável. |
 | `resendRequested` | `boolean` | `true` quando a lib enfileirou uma peer request `PLACEHOLDER_MESSAGE_RESEND`; o payload chega depois como evento `message` com o mesmo `key.id`. `false` para os kinds não recuperáveis, mensagens além da janela de idade das AB props, e sessões mobile-primary. |
 | `key` | `WaIncomingMessageKey` | Mesma forma que o evento `message` carrega — armazene ou correlacione como qualquer outro id de mensagem. |
 | `timestampSeconds` | `number?` | Vem do attr `t` da stanza. |

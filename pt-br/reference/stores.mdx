@@ -173,6 +173,7 @@ const redis = createRedisStore({
 | `keyPrefix` | `string` | Prefixo para todas as chaves. |
 | `cacheTtlMs` | object | TTLs de cache. |
 | `storeTtlMs` | object | TTL opt-in por domínio nos stores normalmente persistentes (veja [TTL por domínio do store](#per-domain-store-ttl)). |
+| `scanCount` | `number` | Dica de `COUNT` para as passadas de `SCAN` que o `clear()` executa (padrão `1000`, desde a 1.4.0). Aumente em um keyspace grande para reduzir round trips; cada chamada então percorre mais chaves em uma fatia da main thread do Redis. Deve ser um inteiro positivo. |
 
 ### TTL por domínio do store {#per-domain-store-ttl}
 
@@ -198,6 +199,18 @@ Duas semânticas, por tipo de domínio:
 <Warning>
   `auth` não tem botão de TTL de propósito: expirar credenciais de login deslogaria o device. Escolha um TTL de crypto maior que sua pior janela de ociosidade — uma sessão ociosa além dessa janela evicta as chaves de Signal / app-state e força um novo handshake ou re-sync. Valores `ttlMs` não-positivos são rejeitados na construção.
 </Warning>
+
+### Limpando uma sessão {#clearing-a-session}
+
+O `clear()` executa **uma** passada de `SCAN` por store (nenhuma para `auth` e `signal`, cujas chaves são fixas) e remove as chaves com `UNLINK` em chunks de 500 via pipeline, então um conjunto grande não bloqueia o Redis como o `DEL` faria. Desde a 1.4.0, um clear completo de um keyspace de 3,76 M de chaves leva cerca de 53 mil chamadas de `SCAN` em vez de 490 mil.
+
+<Warning>
+  O session id e o `keyPrefix` são casados **literalmente** em todo padrão de `SCAN` desde a 1.4.0. Antes, um id como `cliente*`, `a?` ou `user[1]` era lido como glob, então o `clear()` podia apagar as chaves de outra session e `threads.list()`, `appState.exportData()` e `senderKey.deleteDeviceSenderKey()` podiam lê-las ou alterá-las. Um `:` no session id continua ambíguo no layout das chaves — use ids sem ele.
+</Warning>
+
+### Versões do Redis {#redis-versions}
+
+O pacote precisa do Redis **4.0** (`HSET` com múltiplos campos), e o `clear()` precisa de `SCAN` (2.8). Com um TTL de store, uma leitura que desliza a expiração é um único `GETEX … PX` (Redis 6.2); em um servidor mais antigo ou em um proxy sem `GETEX`, o store recorre a `GET` + `PEXPIRE` e repete a leitura, e o `UNLINK` recorre a `DEL` do mesmo jeito. O fallback é detectado uma vez por conexão `ioredis`.
 
 Requer a peer dependency `ioredis`.
 

@@ -169,7 +169,7 @@ await client.message.send(jid, {
 
 O upload roda contra sua sessão conectada (o host token vem de um IQ `media_conn`). Sources `Uint8Array` pegam o fast path de zero-temp-file; um path de arquivo ou stream `Readable` é encaminhado por temp file pra que o pass de encrypt consiga hashear deterministicamente.
 
-### `WaUploadMediaOptions` {#waoploadmediaoptions}
+### `WaUploadMediaOptions` {#wauploadmediaoptions}
 
 | Campo | Tipo | Notas |
 | --- | --- | --- |
@@ -266,7 +266,7 @@ const payload = resolveMediaPayload(event.message)
 // { mediaType, directPath, mediaKey, fileSha256?, fileEncSha256?, mimetype?, fileLength? }
 ```
 
-Retorna `null` quando a mensagem não tem mídia para download, ou quando o proto não carrega `directPath` / `mediaKey`. Desencapsula `ephemeralMessage`, `viewOnceMessage` / `viewOnceMessageV2` e `documentWithCaptionMessage` antes de resolver. Tipos suportados: `image`, `video` (`gif` quando `gifPlayback`), `audio` (`ptt` quando `ptt`), `document`, `sticker`, `ptv`.
+Retorna `null` quando a mensagem não tem mídia para download, ou quando o proto não carrega `directPath` / `mediaKey`. Desce por todo envelope antes de resolver — `ephemeralMessage`, `viewOnceMessage` / `viewOnceMessageV2`, `documentWithCaptionMessage` e, desde a 1.12.2, os wrappers de sticker `lottieStickerMessage` / `audioStickerMessage`, entre outros. Tipos suportados: `image`, `video` (`gif` quando `gifPlayback`), `audio` (`ptt` quando `ptt`), `document`, `sticker`, `ptv`.
 
 <Warning>
   `payload.mediaKey` é a seed AES/MAC do blob encriptado — trate como segredo. Não logue, não inclua em mensagens de erro, e não envie para serviço de terceiros a menos que esse seja o ponto inteiro do seu pipeline.

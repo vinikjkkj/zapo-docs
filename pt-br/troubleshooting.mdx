@@ -26,6 +26,30 @@ icon: "circle-question"
   Corrigido na **1.11.0** — atualize. Quando uma stanza carregava tanto um `pkmsg` com a sender key quanto um `skmsg` que falhava ao descriptografar, o `pkmsg` bem-sucedido suprimia o retry receipt, e a mensagem de grupo simplesmente se perdia. Um `skmsg` que falha agora dispara um retry receipt mesmo quando outro `<enc>` da mesma stanza descriptografou.
 </Accordion>
 
+<Accordion title="O stream reinicia a cada cerca de 50 minutos" icon="clock-rotate-left">
+  Corrigido na **1.13.0** — atualize. O WhatsApp entrega alguns status como uma stanza `<status>` de nível superior, que o zapo não dava ack, então o servidor a reentregava a cada connect e reciclava o stream com `<stream:error><ack id="…"/></stream:error>` cerca de 50 minutos depois. Essas stanzas agora são descriptografadas, emitidas como [`message`](/pt-br/guides/presence-status#receiving-statuses) e ackeadas com `class="status"`.
+</Accordion>
+
+<Accordion title="Um recibo de leitura deixa uma mensagem como não lida" icon="check-double">
+  Corrigido na **1.12.0** — atualize. Um recibo para vários ids descartava o segundo, então `sendReceipt(chatJid, [A, B, C], { type: 'read' })` marcava como lidas só a `A` e a `C`. O servidor aceitava a stanza, então nada falhava. Veja [Enviando recibos](/pt-br/guides/receiving-messages#sending-receipts).
+</Accordion>
+
+<Accordion title="Votos ou edições em mensagens que enviei pelo celular nunca chegam" icon="square-poll-vertical">
+  Corrigido na **1.13.0** — atualize. Em um chat 1:1, o autor armazenado de uma mensagem que esta conta enviou de outro dispositivo era o peer, então a derivação da chave do add-on nunca batia e o evento `message_addon` se perdia.
+</Accordion>
+
+<Accordion title="Uma citação ou o timer de mensagens temporárias se perde em um envio com wrapper" icon="quote-left">
+  Corrigido na **1.12.2** — atualize. Em uma mensagem dentro de um envelope (`viewOnceMessage`, `ephemeralMessage`, `documentWithCaptionMessage`, os wrappers de figurinha, …), a citação e o timer de mensagens temporárias do chat eram escritos no wrapper, que não tem `contextInfo`, e se perdiam. Agora eles vão para a mensagem interna. Veja [Wrappers](/pt-br/reference/message-types#wrappers).
+</Accordion>
+
+<Accordion title='Entrar em um grupo lança "expected <group>"' icon="user-plus">
+  O grupo exige aprovação de um admin, e o `joinGroupViaInvite` não entende a resposta `<membership_approval_request>` do servidor. Use o `joinGroupViaLink` (desde a **1.12.0**), que resolve com `status: 'pending'` nesse caso. Veja [Entrando com um link](/pt-br/guides/groups#joining-with-a-link).
+</Accordion>
+
+<Accordion title='Logs dizem "mex/… argo response has no known wire type"' icon="code">
+  A operação respondeu no formato binário argo, e o zapo não tem um wire type para ela. Registre um com `registerMexArgoWireType` — veja [Respostas MEX argo](/pt-br/reference/low-level#mex-argo-responses). Antes da **1.12.0**, toda resposta argo com dados falhava ao decodificar, com ou sem o `argo-codec`.
+</Accordion>
+
 <Accordion title="O cliente não reconecta após uma queda" icon="arrows-rotate">
   É proposital — o `zapo` **não** reconecta sozinho. Escute o evento `connection` com `status: 'close'` e chame `connect()` de novo (pule quando `isLogout` for true). Veja o [padrão de reconexão](/pt-br/guides/reconnection).
 </Accordion>
@@ -83,7 +107,7 @@ icon: "circle-question"
 
 </AccordionGroup>
 
-## Ainda travado?
+## Ainda travado? {#still-stuck}
 
 <CardGroup cols={2}>
   <Card title="Arquitetura em detalhes" icon="layer-group" href="/pt-br/concepts/internals" arrow>

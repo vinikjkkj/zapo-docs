@@ -331,7 +331,8 @@ Build the receiver with `onInboundVideo` for the peer's frames, and hand the pla
 import { WaWebCallVideoReceiver, WaWebCallVideoSender } from '@zapo-js/voip-media/web'
 
 const video = new WaWebCallVideoReceiver({
-  onFrame: (frame, ssrc) => {
+  onFrame: (frame, ssrc, rotation) => {
+    // rotation: quarter turns counter-clockwise, null until the stream carries one
     context2d.drawImage(frame, 0, 0)
     frame.close()          // the frame is yours to close
   }
@@ -376,11 +377,13 @@ Both sides use **WebCodecs**. `WaWebCallVideoSender.start` throws when the brows
 
 | Option | Default | Notes |
 | --- | --- | --- |
-| `onFrame` | **required** | `(frame: VideoFrame, ssrc: number) => void`. Yours to close. |
+| `onFrame` | **required** | `(frame: VideoFrame, ssrc: number, rotation: VideoRotation \| null) => void`. Yours to close. `rotation` (since `@zapo-js/voip-media` **0.4.0**) is the sender's orientation for that picture, matched to it through the chunk timestamp — see [Rotation](/en/guides/voip#rotation). |
 | `hardwareAcceleration` | browser's choice | A hardware decoder may buffer several frames before its first output; `'prefer-software'` avoids that latency. |
 | `onError` | — | A decoder failure. The stream resumes on its next key frame. |
 
 `receiver.stats` reports `framesReceived`, `framesDecoded`, `framesDropped` (before the first key frame, or after a failure), `decodeErrors`, and `codec` — read off the sequence parameter set of the stream decoded last.
+
+On a remote host the server's `client.voip.requestVideoKeyFrame` returns `false`, because the media is not there. Ask from the host instead, on the plane: `receiver.plane.requestVideoKeyFrame(ssrc?)` takes the same `ssrc`, keeps the same 500 ms pacing and returns whether a request left.
 
 ### `webMediaHost`
 

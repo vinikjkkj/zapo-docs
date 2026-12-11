@@ -266,7 +266,7 @@ const payload = resolveMediaPayload(event.message)
 // { mediaType, directPath, mediaKey, fileSha256?, fileEncSha256?, mimetype?, fileLength? }
 ```
 
-Returns `null` when the message has no downloadable media, or when the proto carried no `directPath` / `mediaKey`. It unwraps `ephemeralMessage`, `viewOnceMessage` / `viewOnceMessageV2`, and `documentWithCaptionMessage` before resolving. Supported kinds: `image`, `video` (`gif` when `gifPlayback`), `audio` (`ptt` when `ptt`), `document`, `sticker`, `ptv`.
+Returns `null` when the message has no downloadable media, or when the proto carried no `directPath` / `mediaKey`. It descends every envelope before resolving — `ephemeralMessage`, `viewOnceMessage` / `viewOnceMessageV2`, `documentWithCaptionMessage`, and since 1.12.2 the `lottieStickerMessage` / `audioStickerMessage` sticker wrappers, among others. Supported kinds: `image`, `video` (`gif` when `gifPlayback`), `audio` (`ptt` when `ptt`), `document`, `sticker`, `ptv`.
 
 <Warning>
   `payload.mediaKey` is the AES/MAC seed for the encrypted blob — treat it like a secret. Don't log it, don't put it in error messages, and don't ship it to a third-party service unless that's the whole point of your pipeline.

@@ -188,9 +188,11 @@ Mensagens de criação de enquete e de evento auto-persistem seu `messageSecret`
 
 ### Wrappers {#wrappers}
 
-Estes envolvem uma mensagem interna; a biblioteca os desembrulha ao resolver os atributos:
+Estes envolvem uma mensagem interna; a biblioteca os desembrulha, camada por camada, ao resolver os atributos:
 
-`ephemeralMessage`, `viewOnceMessage`, `viewOnceMessageV2`, `deviceSentMessage`, `groupMentionedMessage`, `botInvokeMessage`, `documentWithCaptionMessage`.
+`ephemeralMessage`, `viewOnceMessage`, `viewOnceMessageV2`, `deviceSentMessage`, `groupMentionedMessage`, `botInvokeMessage`, `documentWithCaptionMessage`, `groupStatusMessage`, `groupStatusMessageV2`, `botForwardedMessage`, `lottieStickerMessage`, `audioStickerMessage`.
+
+Desde a 1.12.2, um sticker lottie ou de áudio resolve para `mediatype="sticker"` no `<enc>`, como no WhatsApp Web, e uma citação ou o timer de mensagens temporárias do chat em uma mensagem embrulhada é escrito na mensagem **interna**, onde ela é renderizada; antes isso caía no wrapper e era descartado. Seu objeto de mensagem não é mais mutado pelo envio.
 
 Para visualização única especificamente, prefira a [opção de envio `viewOnce`](/pt-br/guides/media#view-once) em vez de embrulhar manualmente.
 

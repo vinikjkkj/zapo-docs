@@ -139,7 +139,7 @@ Retorna `null` para uma chamada desconhecida, ou quando a mídia é local. O hos
 
 Dois tipos de mensagem trafegam, ambos JSON puro com um campo de versão. O zapo te dá os codecs; o transporte é seu — um WebSocket, um stream SSE mais uma rota POST, uma fila de mensagens, qualquer coisa mais ou menos ordenada.
 
-### Servidor → host: `WaCallMediaMessage` {#server-host-wacallmediamessage}
+### Servidor → host: `WaCallMediaMessage` {#server--host-wacallmediamessage}
 
 ```ts
 interface WaCallMediaMessage {
@@ -157,7 +157,7 @@ A seção `group` lista cada remetente com seus SSRCs, material de chaveamento d
 
 Relays numa chamada em grupo vêm em **gerações**: uma mais nova é discada imediatamente, mesmo com legs ainda abertas. O envio fica na geração mais nova a menos que a mídia do peer continue chegando só numa mais antiga, e uma geração antiga é retirada quando mídia autenticada do peer chega na mais nova. Um relay que apenas re-emite as credenciais é religado no lugar, no mesmo socket ou conexão.
 
-### Host → servidor: `WaCallMediaEventMessage` {#host-server-wacallmediaeventmessage}
+### Host → servidor: `WaCallMediaEventMessage` {#host--server-wacallmediaeventmessage}
 
 ```ts
 interface WaCallMediaEventMessage {
@@ -331,7 +331,8 @@ Construa o receiver com `onInboundVideo` para os frames do peer, e entregue ao p
 import { WaWebCallVideoReceiver, WaWebCallVideoSender } from '@zapo-js/voip-media/web'
 
 const video = new WaWebCallVideoReceiver({
-  onFrame: (frame, ssrc) => {
+  onFrame: (frame, ssrc, rotation) => {
+    // rotation: quartos de volta no sentido anti-horário, null até o stream carregar um
     context2d.drawImage(frame, 0, 0)
     frame.close()          // o frame é seu para fechar
   }
@@ -376,11 +377,13 @@ O `sender.stats` reporta `framesCaptured`, `framesEncoded`, `framesSent`, `frame
 
 | Opção | Padrão | Notas |
 | --- | --- | --- |
-| `onFrame` | **obrigatório** | `(frame: VideoFrame, ssrc: number) => void`. Seu para fechar. |
+| `onFrame` | **obrigatório** | `(frame: VideoFrame, ssrc: number, rotation: VideoRotation \| null) => void`. Seu para fechar. A `rotation` (desde o `@zapo-js/voip-media` **0.4.0**) é a orientação do remetente para aquela imagem, associada a ela pelo timestamp do chunk — veja [Rotação](/pt-br/guides/voip#rotation). |
 | `hardwareAcceleration` | escolha do browser | Um decoder de hardware pode bufferizar vários frames antes da primeira saída; `'prefer-software'` evita essa latência. |
 | `onError` | — | Uma falha do decoder. O stream retoma no key frame seguinte. |
 
 O `receiver.stats` reporta `framesReceived`, `framesDecoded`, `framesDropped` (antes do primeiro key frame, ou depois de uma falha), `decodeErrors`, e `codec` — lido do sequence parameter set do último stream decodificado.
+
+Num host remoto, o `client.voip.requestVideoKeyFrame` do servidor retorna `false`, porque a mídia não está lá. Peça a partir do host, no plane: `receiver.plane.requestVideoKeyFrame(ssrc?)` recebe o mesmo `ssrc`, mantém o mesmo ritmo de 500 ms e retorna se um pedido saiu.
 
 ### `webMediaHost` {#webmediahost}
 

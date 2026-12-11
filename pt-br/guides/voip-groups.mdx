@@ -205,6 +205,8 @@ await client.voip.setVideoEnabled(callId, false)  // e desligada
 
 O `setVideoEnabled` lança numa chamada 1:1, que liga o vídeo pelo [`requestVideoUpgrade`](/pt-br/guides/voip#audio-to-video-mid-call).
 
+Para pedir um key frame a um remetente, passe o stream dele para [`requestVideoKeyFrame`](/pt-br/guides/voip#asking-for-a-key-frame): `client.voip.requestVideoKeyFrame(callId, frame.ssrc)`. Sem o `ssrc`, todo remetente que não foi pedido nos últimos 500 ms recebe um pedido de IDR.
+
 Numa chamada em grupo que é de áudio, o `requestVideoUpgrade` pede **ao servidor** que transforme a chamada inteira numa chamada de vídeo. Todo membro então vê `voip_call_video_upgraded`, e nada é respondido: quem pediu fica com a câmera ligada quando o servidor confirmar, e toda outra câmera fica desligada até o dono chamar `setVideoEnabled`.
 
 ```ts

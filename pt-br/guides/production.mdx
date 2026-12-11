@@ -6,7 +6,7 @@ icon: "server"
 
 O `zapo` foi feito para cargas de trabalho longevas e multi-sessão. Esta página reúne as decisões operacionais que importam quando você passa do protótipo local.
 
-## Persista as credenciais (não refaça o pareamento) {#persist-credentials}
+## Persista as credenciais (não refaça o pareamento) {#persist-credentials-dont-re-pair}
 
 Sessões de produção **precisam** usar uma [store](/pt-br/concepts/stores) durável para os domínios `auth` e Signal, além de um **`sessionId` estável** entre reinícios. A store em memória perde tudo ao sair, forçando um novo pareamento a cada boot.
 

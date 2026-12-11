@@ -26,6 +26,30 @@ icon: "circle-question"
   Fixed in **1.11.0** — upgrade. When one stanza carried both a `pkmsg` with the sender key and an `skmsg` that failed to decrypt, the successful `pkmsg` suppressed the retry receipt, so the group message was simply lost. A failed `skmsg` now triggers a retry receipt even when another `<enc>` of the same stanza decrypted.
 </Accordion>
 
+<Accordion title="The stream restarts about every 50 minutes" icon="clock-rotate-left">
+  Fixed in **1.13.0** — upgrade. WhatsApp delivers some status updates as a top-level `<status>` stanza, which zapo did not ack, so the server redelivered it at every connect and recycled the stream with `<stream:error><ack id="…"/></stream:error>` about 50 minutes later. Those stanzas are now decrypted, emitted as [`message`](/en/guides/presence-status#receiving-statuses) and acked with `class="status"`.
+</Accordion>
+
+<Accordion title="A read receipt leaves one message unread" icon="check-double">
+  Fixed in **1.12.0** — upgrade. A receipt for several ids dropped the second one, so `sendReceipt(chatJid, [A, B, C], { type: 'read' })` marked only `A` and `C` read. The server accepted the stanza, so nothing failed. See [Sending receipts](/en/guides/receiving-messages#sending-receipts).
+</Accordion>
+
+<Accordion title="Votes or edits on messages I sent from my phone never arrive" icon="square-poll-vertical">
+  Fixed in **1.13.0** — upgrade. In a 1:1 chat, the stored author of a message this account sent from another device was the peer, so the add-on key derivation never matched and the `message_addon` event was lost.
+</Accordion>
+
+<Accordion title="A quote or the disappearing timer is lost on a wrapped send" icon="quote-left">
+  Fixed in **1.12.2** — upgrade. On a message inside an envelope (`viewOnceMessage`, `ephemeralMessage`, `documentWithCaptionMessage`, the sticker wrappers, …) the quote and the chat's disappearing timer were written onto the wrapper, which has no `contextInfo`, and dropped. They now go into the inner message. See [Wrappers](/en/reference/message-types#wrappers).
+</Accordion>
+
+<Accordion title='Joining a group throws "expected <group>"' icon="user-plus">
+  The group requires admin approval, and `joinGroupViaInvite` does not understand the server's `<membership_approval_request>` answer. Use `joinGroupViaLink` (since **1.12.0**), which resolves with `status: 'pending'` in that case. See [Joining with a link](/en/guides/groups#joining-with-a-link).
+</Accordion>
+
+<Accordion title='Logs say "mex/… argo response has no known wire type"' icon="code">
+  The operation answered in the binary argo format, and zapo has no wire type for it. Register one with `registerMexArgoWireType` — see [MEX argo responses](/en/reference/low-level#mex-argo-responses). Before **1.12.0** every argo response with data failed to decode, with or without `argo-codec`.
+</Accordion>
+
 <Accordion title="The client doesn't reconnect after a drop" icon="arrows-rotate">
   By design — `zapo` does **not** auto-reconnect. Listen for the `connection` event with `status: 'close'` and call `connect()` again (skip it when `isLogout` is true). See the [reconnection pattern](/en/guides/reconnection).
 </Accordion>

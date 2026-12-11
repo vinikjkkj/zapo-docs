@@ -49,15 +49,19 @@ Um identificador preservador de privacidade (`...@lid`) que representa um usuár
 
 ## MEX {#mex}
 
-A camada GraphQL-sobre-IQ do WhatsApp, usada por newsletters e partes do business. O peer opcional [`argo-codec`](/pt-br/installation#optional-peer-dependencies) decodifica algumas respostas MEX.
+A camada GraphQL-sobre-IQ do WhatsApp, usada por newsletters e partes do business. As respostas chegam em JSON ou no formato binário **argo**, que o zapo decodifica por conta própria. Veja [Respostas MEX argo](/pt-br/reference/low-level#mex-argo-responses).
 
 ## Noise {#noise}
 
-O handshake do protocolo Noise, que autentica o servidor e criptografa todo frame após a conexão. Veja [O protocolo do WhatsApp](/pt-br/concepts/protocol#transport--the-noise-handshake).
+O handshake do protocolo Noise, que autentica o servidor e criptografa todo frame após a conexão. Ele pode rodar pós-quântico com a opção opt-in [`noisePq`](/pt-br/concepts/configuration#post-quantum-noise). Veja [O protocolo do WhatsApp](/pt-br/concepts/protocol#transport--the-noise-handshake).
 
 ## PN {#pn}
 
 "Phone number" — um JID de número de telefone (`...@s.whatsapp.net`), em oposição a um [LID](#lid). Veja [Identidades](/pt-br/concepts/identities).
+
+## PQXDH {#pqxdh}
+
+O acordo de chaves pós-quântico para sessões Signal 1:1: X25519 X3DH combinado com uma encapsulação ML-KEM-1024 (Kyber). O zapo o usa quando o WhatsApp o habilita para a conta e o runtime tem ML-KEM. Veja [Sessões pós-quânticas](/pt-br/concepts/protocol#post-quantum-sessions-pqxdh).
 
 ## prekey {#prekey}
 

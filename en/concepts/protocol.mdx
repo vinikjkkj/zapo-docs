@@ -34,6 +34,8 @@ In `zapo`:
 - `src/transport/noise/` implements the handshake state machine (`WaNoiseHandshake`), the encrypted socket wrapper, and the login/registration **client payload** (device metadata, app version, locale).
 - The socket itself is pluggable: `src/transport/WaWebSocket.ts` for the browser/Node WebSocket (companion mode), `src/transport/node/WaMobileTcpSocket.ts` for the raw TCP transport ([mobile mode](/en/concepts/mobile)).
 
+Since 1.13.0 the handshake can also run **post-quantum**, as the official mobile client does: an ML-KEM-512 exchange is mixed into the Noise keys (`XXkem-FS` for a full handshake, `IKkem-FS` to resume with the server's static post-quantum key, `XXkem-FSfallback` when the resume is refused). It is off by default and turned on with the [`noisePq`](/en/concepts/configuration#post-quantum-noise) option.
+
 ## Stanzas: the binary node codec
 
 Inside the Noise tunnel, WhatsApp speaks a compact binary form of XMPP-like **stanzas**. `zapo` models every stanza as a [`BinaryNode`](/en/reference/low-level#binary-nodes):
@@ -62,6 +64,18 @@ Message bodies are end-to-end encrypted with the **Signal protocol**. `zapo` imp
 
 The envelope discriminator (`'msg' | 'pkmsg' | 'skmsg'`) appears throughout as the encrypted message type.
 
+### Post-quantum sessions (PQXDH) {#post-quantum-sessions-pqxdh}
+
+Since 1.13.0, 1:1 sessions can be **post-quantum**, following WhatsApp Web: PQXDH combines the X25519 X3DH agreement with an ML-KEM-1024 (Kyber) encapsulation, so a recorded session cannot be decrypted later by breaking X25519 alone. It turns on by itself when all three hold:
+
+| Condition | Why |
+| --- | --- |
+| The server sets the `pq_keys_upload` AB prop (Kyber pre-key upload) and `pq_1on1_message_enabled` (post-quantum sessions) for the account. | WhatsApp rolls it out per account. The props are read on every use, so a later AB-props sync takes effect without a restart. |
+| The runtime has ML-KEM (Node.js 24.7 or later). | The KEM comes from `node:crypto`. |
+| The pre-key store implements the optional [post-quantum methods](/en/concepts/stores#post-quantum-pre-keys). | The built-in stores do; a custom store without them stays classic. |
+
+With any of them missing the wire is the same as before. When they hold, zapo uploads and replenishes **Kyber pre-keys** next to the classic ones, builds a post-quantum session (version 4 messages, `session_type="pq"` on the `<enc>`) beside the classic one for each LID-addressed device that offers a Kyber key, decrypts incoming post-quantum `pkmsg`s, and offers its last-resort Kyber key in 1:1 retry receipts. Groups keep sender keys, and bots and hosted devices stay on classic sessions.
+
 ## Multi-device & fanout
 
 WhatsApp is **multi-device**: an account is a set of devices, and a message must be encrypted **once per recipient device**. `zapo` resolves the device list for each recipient, establishes Signal sessions as needed, and fans the ciphertext out into a single `<message>` stanza. Recipients are addressed either by phone-number JID or by [LID](/en/concepts/identities), the `addressing_mode` chosen from group membership. Your own other devices receive a `deviceSentMessage` copy so all your devices stay in sync.
@@ -76,7 +90,7 @@ Media isn't sent inline. The bytes are encrypted with a per-message media key (A
 
 ## MEX (GraphQL)
 
-Newer surfaces — newsletters, parts of business, some notifications — use **MEX**, a GraphQL-over-IQ layer. `zapo` wraps these queries in the relevant coordinators (e.g. [`client.newsletter`](/en/guides/newsletters)); the optional [`argo-codec`](/en/installation#optional-peer-dependencies) peer decodes certain MEX responses.
+Newer surfaces — newsletters, parts of business, some notifications — use **MEX**, a GraphQL-over-IQ layer. `zapo` wraps these queries in the relevant coordinators (e.g. [`client.newsletter`](/en/guides/newsletters)). Most responses are JSON; some, mostly on mobile sessions, come in the binary **argo** format, which zapo decodes itself since 1.12.0 (see [MEX argo responses](/en/reference/low-level#mex-argo-responses)).
 
 ## Design choices
 

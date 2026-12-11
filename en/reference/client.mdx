@@ -27,7 +27,7 @@ See [Configuration](/en/concepts/configuration) for every option.
 
 ### Ignoring inbound stanzas
 
-`client.ignoreKey(input)` drops matching `<message>`, `<receipt>`, `<notification>`, `<presence>`, `<chatstate>`, and `<call>` stanzas before any handler — including the persistence and decryption paths — sees them. The coordinator still sends the appropriate ack so the server stops re-delivering.
+`client.ignoreKey(input)` drops matching `<message>`, `<receipt>`, `<notification>`, `<presence>`, `<chatstate>`, and `<call>` stanzas before any handler — including the persistence and decryption paths — sees them. The coordinator still sends the appropriate ack so the server stops re-delivering. A top-level `<status>` stanza counts as `message` here (`kind`, `only`), and a dropped one is acked when it carries `id`, `from` and `type`.
 
 <Warning>
   **`category='peer'` messages from your own devices are never dropped**, whatever the filter says. Those carry protocol traffic between the account's devices — app-state key shares, history sync, PDO responses — so a filter matching your own JID (`{ fromMe: true }` is the common one) used to swallow the app-state key share, leaving the collections blocked on a missing key and re-requesting it on every sync.
@@ -204,7 +204,7 @@ client.ignoreKey((m) => {
 | --- | --- | --- |
 | `queryGroupMetadata` | `(groupJid) => Promise<WaGroupMetadata>` | Full group metadata. |
 | `queryAllGroups` | `() => Promise<readonly WaGroupMetadata[]>` | Every group the account is in. |
-| `queryGroupInviteInfo` | `(code) => Promise<WaGroupInviteInfo>` | Preview an invite code (subject, size, ephemeral, description, trimmed participant sample). |
+| `queryGroupInviteInfo` | `(code) => Promise<WaGroupInviteInfo>` | Preview an invite code (subject, size, ephemeral, description, trimmed participant sample). `hasPendingMembershipRequest` is `true` when you already asked to join and wait for approval. |
 | `createGroup` | `(subject, participants, options?) => Promise<WaGroupMetadata>` | Create a group (you're auto-added as admin; don't include your own JID). Returns the new group's metadata. |
 | `setSubject` | `(groupJid, subject) => Promise<void>` | Rename. |
 | `setDescription` | `(groupJid, description\|null, prevDescId?) => Promise<void>` | Set/clear description. |
@@ -218,7 +218,8 @@ client.ignoreKey((m) => {
 | `leaveGroup` | `(groupJids) => Promise<void>` | Leave one or more groups (batched). |
 | `queryInviteCode` | `(groupJid) => Promise<string>` | Fetch the current invite code (the path segment of `chat.whatsapp.com/<code>`) **without** rotating it. Admin op — non-admins get `403 not-authorized`. |
 | `revokeInvite` | `(groupJid) => Promise<WaRevokeInviteResult>` | Rotate the invite code — every old `chat.whatsapp.com/<code>` link stops working. Returns the new `code` plus any `affectedParticipants`. |
-| `joinGroupViaInvite` | `(code) => Promise<WaGroupMetadata>` | Join via code. Throws if expired/revoked/full/already a member. Returns the joined group's metadata. |
+| `joinGroupViaLink` | `(code) => Promise<WaGroupJoinViaLinkResult>` | Join via code. Resolves `{ status: 'joined' \| 'pending', groupJid }` — `'pending'` when the group requires admin approval. Throws if expired/revoked/full, or on `409` (already a member or already pending). See [Joining with a link](/en/guides/groups#joining-with-a-link). |
+| `joinGroupViaInvite` | `(code) => Promise<WaGroupMetadata>` | **Deprecated** — use `joinGroupViaLink`. Fails on a group that requires approval, and the metadata carries little beyond the JID. |
 | `createCommunity` | `(subject, options?) => Promise<WaGroupMetadata>` | Create a community (request-required unless `membershipApprovalMode: 'open'`). |
 | `deactivateCommunity` | `(communityJid) => Promise<void>` | Delete a community. |
 | `linkSubGroups` / `unlinkSubGroups` | `(communityJid, jids, options?) => Promise<…>` | Link / unlink sub-groups (`removeOrphanedMembers` evicts orphaned members). |
@@ -265,9 +266,9 @@ client.ignoreKey((m) => {
 | `fetchAdminInfo` | `(jid) => Promise<WaNewsletterAdminInfo>` | Admin-only metadata view. |
 | `fetchAdminCapabilities` | `(jid) => Promise<ReadonlySet<WaNewsletterCapability>>` | Capabilities granted to the account. |
 | `fetchFollowers` | `(jid, options?) => Promise<WaNewsletterFollowersPage>` | Paged follower list. |
-| `fetchInsights` | `(jid, metrics) => Promise<… \| null>` | Admin analytics. |
+| `fetchInsights` | `(jid, metrics) => Promise<… \| null>` | Admin analytics. Metric ids go out as strings; numbers are still accepted and stringified. |
 | `fetchReports` | `() => Promise<… \| null>` | Moderation reports against owned channels. |
-| `fetchPendingInvites` | `(jid) => Promise<readonly string[]>` | Pending admin invite JIDs. |
+| `fetchPendingInvites` | `(jid) => Promise<readonly string[]>` | Pending admin invites, as each invitee's user id (no longer the phone number, which the query stopped selecting in 1.12.1). |
 | `fetchEnforcements` | `(jid) => Promise<… \| null>` | Moderation enforcement state. |
 | `fetchPollVoters` | `(input) => Promise<ReadonlyMap<string, readonly WaNewsletterPollVoter[]>>` | Poll voters grouped by option. |
 | `fetchMessageReactionSenders` | `(input) => Promise<readonly WaNewsletterReactionSenders[]>` | Reaction senders grouped by emoji. |
@@ -332,7 +333,7 @@ client.ignoreKey((m) => {
 | `deleteUsername` | `() => Promise<boolean>` | Delete your username. |
 | `checkUsernameAvailability` | `(username) => Promise<WaUsernameAvailabilityResult>` | Availability + suggestions. |
 | `setUsernameKey` | `(pin) => Promise<boolean>` | Set the username recovery PIN. Throws before any round-trip when `pin` is not exactly 4 digits. |
-| `getAboutStatus` | `(jid) => Promise<string \| null>` | "About" text via MEX. |
+| `getAboutStatus` | `(jid) => Promise<string \| null>` | **Deprecated** — use `getStatus`. "About" text, read through `getStatus` since WhatsApp Web dropped the MEX query; returns `null` where `getStatus` returns an empty string. |
 | `getLidsByPhoneNumbers` | `(phoneNumbers) => Promise<readonly SignalLidSyncResult[]>` | Resolve [LIDs](/en/concepts/identities#mapping-a-phone-number-to-its-lid) for phone numbers. Each result carries a `status` (`'in'`, `'out'`, `'invalid'`, `'error'`, `'unanswered'`) that separates a real negative from a failed lookup. |
 
 ---

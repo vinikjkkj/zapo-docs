@@ -285,7 +285,7 @@ Two events carry inbound video, and you pick the level you want:
 
 | Event | Payload | Use it when |
 | --- | --- | --- |
-| `voip_call_inbound_video` | `{ call, frame: InboundVideoFrame }` | You want decodable frames. `frame.data` is a complete Annex-B access unit, already reassembled from its RTP fragments; `frame.keyFrame` flags an IDR, `frame.timestamp` is the 90 kHz RTP timestamp, and `frame.ssrc` is the stream it came from, so two senders' frames never interleave unmarked. |
+| `voip_call_inbound_video` | `{ call, frame: InboundVideoFrame }` | You want decodable frames. `frame.data` is a complete Annex-B access unit, already reassembled from its RTP fragments; `frame.keyFrame` flags an IDR, `frame.timestamp` is the 90 kHz RTP timestamp, `frame.ssrc` is the stream it came from, so two senders' frames never interleave unmarked, and `frame.rotation` is how the sender wants the picture turned (see [Rotation](#rotation)). |
 | `voip_call_inbound_video_rtp` | `{ call, packet: InboundVideoRtpPacket }` | You want the raw decrypted RTP — `payloadType` (`97` H.264, `103` its RTX/repair stream), `sequenceNumber`, `timestamp`, `ssrc`, `marker`, `payload`. Useful for forwarding, recording, or your own jitter handling. |
 
 ```ts
@@ -297,8 +297,40 @@ client.on('voip_call_inbound_video', ({ call, frame }) => {
 ```
 
 <Tip>
-  Key-frame recovery is automatic. Until the first key frame arrives, the plugin sends RTCP **PLI** and **FIR** feedback to the peer (throttled to one every 300 ms), which is what prompts the phone to emit a fresh IDR. You don't have to request one.
+  Key-frame recovery is automatic at the start. Until the first key frame arrives, the plugin sends RTCP **PLI** and **FIR** feedback to the peer (throttled to one every 300 ms), which is what prompts the phone to emit a fresh IDR.
 </Tip>
+
+#### Asking for a key frame
+
+A decoder that starts on a flowing call, or that lost frames after the first key frame, would otherwise wait for the peer's next periodic IDR. Since `@zapo-js/voip` **1.5.0**, ask for one:
+
+```ts
+client.on('voip_call_inbound_video', ({ call, frame }) => {
+  if (decoderNeedsKeyFrame) {
+    client.voip.requestVideoKeyFrame(call.callId, frame.ssrc)
+  }
+})
+```
+
+<ParamField path="requestVideoKeyFrame(callId, ssrc?)" type="boolean">
+  Sends a PLI and a FIR on the inbound video stream `ssrc` (an `InboundVideoFrame.ssrc`). Without `ssrc`, every inbound stream the plane still tracks is asked — in a [group call](/en/guides/voip-groups#video) that means every sender, so pass the one you need.
+
+  Requests for a stream are paced at **500 ms** after the last one that left for it, the automatic ones included. Returns `true` when at least one request went out, and `false` when none did: no inbound video yet or an unknown `ssrc`, the stream was asked less than 500 ms ago, the media [runs on another host](/en/guides/voip-media), or no relay leg took the packet. Throws for an unknown `callId`.
+</ParamField>
+
+#### Rotation {#rotation}
+
+The sender's camera orientation rides in the RTP header extension, not in the H.264 stream, so a decoded portrait picture from a phone can come out sideways. Since `@zapo-js/voip` **1.5.0**, `frame.rotation` carries it as a `VideoRotation`: the number of **quarter turns to rotate the decoded picture counter-clockwise** to display it upright.
+
+| `rotation` | Turn the picture |
+| --- | --- |
+| `0` | Upright, no turn. |
+| `1` | 90° counter-clockwise. |
+| `2` | 180°. |
+| `3` | 270° counter-clockwise (90° clockwise). |
+| `null` | The stream has not carried a rotation yet. |
+
+The value is sticky per stream: a packet without the extension keeps the last rotation, so it is `null` only until the first one arrives. `VideoRotation` is exported from `@zapo-js/voip` next to `InboundVideoFrame`.
 
 <Note>
   The plugin carries video; it does not encode or decode it. Producing H.264 (and displaying what arrives) is your side of the contract — `ffmpeg`, a hardware encoder, or an existing stream. There is also no mid-call mute for video: `stateData.videoOff` reflects what the peer signals, and simply not calling `feedLiveVideo` stops your outbound stream.

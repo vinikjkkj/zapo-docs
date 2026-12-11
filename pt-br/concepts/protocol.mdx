@@ -34,6 +34,8 @@ No `zapo`:
 - `src/transport/noise/` implementa a máquina de estados do handshake (`WaNoiseHandshake`), o wrapper do socket criptografado e o **client payload** de login/registro (metadados do dispositivo, versão do app, locale).
 - O socket em si é plugável: `src/transport/WaWebSocket.ts` para o WebSocket do navegador/Node (modo companion), `src/transport/node/WaMobileTcpSocket.ts` para o transporte TCP bruto ([modo mobile](/pt-br/concepts/mobile)).
 
+Desde a 1.13.0 o handshake também pode rodar **pós-quântico**, como faz o client mobile oficial: uma troca ML-KEM-512 é misturada nas chaves do Noise (`XXkem-FS` para um handshake completo, `IKkem-FS` para retomar com a chave pós-quântica estática do servidor, `XXkem-FSfallback` quando a retomada é recusada). Vem desligado por padrão e é ativado com a opção [`noisePq`](/pt-br/concepts/configuration#post-quantum-noise).
+
 ## Stanzas: o codec de binary node {#stanzas-the-binary-node-codec}
 
 Dentro do túnel Noise, o WhatsApp fala uma forma binária compacta de **stanzas** semelhantes a XMPP. O `zapo` modela cada stanza como um [`BinaryNode`](/pt-br/reference/low-level#binary-nodes):
@@ -62,6 +64,18 @@ Os corpos das mensagens são criptografados ponta a ponta com o **protocolo Sign
 
 O discriminador de envelope (`'msg' | 'pkmsg' | 'skmsg'`) aparece em todo lugar como o tipo de mensagem criptografada.
 
+### Sessões pós-quânticas (PQXDH) {#post-quantum-sessions-pqxdh}
+
+Desde a 1.13.0, as sessões 1:1 podem ser **pós-quânticas**, seguindo o WhatsApp Web: o PQXDH combina o acordo X3DH sobre X25519 com uma encapsulação ML-KEM-1024 (Kyber), de modo que uma sessão gravada não possa ser descriptografada depois apenas quebrando o X25519. Ele liga sozinho quando as três condições valem:
+
+| Condição | Por quê |
+| --- | --- |
+| O servidor define a AB prop `pq_keys_upload` (upload de pre-keys Kyber) e `pq_1on1_message_enabled` (sessões pós-quânticas) para a conta. | O WhatsApp libera o recurso por conta. As props são lidas a cada uso, então uma sincronização de AB props posterior tem efeito sem reiniciar. |
+| O runtime tem ML-KEM (Node.js 24.7 ou posterior). | O KEM vem do `node:crypto`. |
+| A store de pre-keys implementa os [métodos pós-quânticos](/pt-br/concepts/stores#post-quantum-pre-keys) opcionais. | As stores embutidas implementam; uma store customizada sem eles continua clássica. |
+
+Se qualquer uma faltar, a rede é igual à de antes. Quando todas valem, o zapo envia e repõe **pre-keys Kyber** ao lado das clássicas, constrói uma sessão pós-quântica (mensagens de versão 4, `session_type="pq"` no `<enc>`) ao lado da clássica para cada dispositivo endereçado por LID que oferece uma chave Kyber, descriptografa `pkmsg`s pós-quânticas recebidas e oferece sua chave Kyber last-resort nos retry receipts 1:1. Os grupos continuam com sender keys, e bots e dispositivos hosted ficam em sessões clássicas.
+
 ## Multi-dispositivo e fanout {#multi-device--fanout}
 
 O WhatsApp é **multi-dispositivo**: uma conta é um conjunto de dispositivos, e uma mensagem deve ser criptografada **uma vez por dispositivo destinatário**. O `zapo` resolve a lista de dispositivos para cada destinatário, estabelece sessões Signal conforme necessário e faz o fanout do ciphertext em uma única stanza `<message>`. Os destinatários são endereçados pelo JID de número de telefone ou por [LID](/pt-br/concepts/identities), com o `addressing_mode` escolhido a partir da composição do grupo. Seus próprios outros dispositivos recebem uma cópia `deviceSentMessage` para que todos os seus dispositivos fiquem sincronizados.
@@ -76,7 +90,7 @@ A mídia não é enviada inline. Os bytes são criptografados com uma media key 
 
 ## MEX (GraphQL) {#mex-graphql}
 
-Superfícies mais novas — newsletters, partes do business, algumas notificações — usam o **MEX**, uma camada de GraphQL-sobre-IQ. O `zapo` envolve essas queries nos coordinators relevantes (por exemplo, [`client.newsletter`](/pt-br/guides/newsletters)); o peer opcional [`argo-codec`](/pt-br/installation#optional-peer-dependencies) decodifica certas respostas MEX.
+Superfícies mais novas — newsletters, partes do business, algumas notificações — usam o **MEX**, uma camada de GraphQL-sobre-IQ. O `zapo` envolve essas queries nos coordinators relevantes (por exemplo, [`client.newsletter`](/pt-br/guides/newsletters)). A maioria das respostas é JSON; algumas, principalmente em sessões mobile, vêm no formato binário **argo**, que o zapo decodifica por conta própria desde a 1.12.0 (veja [Respostas MEX argo](/pt-br/reference/low-level#mex-argo-responses)).
 
 ## Escolhas de design {#design-choices}
 

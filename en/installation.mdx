@@ -10,6 +10,8 @@ icon: "download"
   `zapo` requires **Node.js `>= 20.9.0`**. The package ships dual ESM/CJS builds and full TypeScript types.
 </Info>
 
+The post-quantum features — [PQXDH](/en/concepts/protocol#post-quantum-sessions-pqxdh) for 1:1 sessions and the opt-in [post-quantum Noise](/en/concepts/configuration#post-quantum-noise) — need ML-KEM from `node:crypto`, which ships with **Node.js 24.7** and later. On an older runtime, or on Bun, zapo stays on classic crypto and nothing else changes.
+
 ## Install the core package
 
 <CodeGroup>
@@ -99,6 +101,10 @@ npm install @zapo-js/store-mongo mongodb
   You can also run with no backend at all — the built-in **memory** store works out of the box and is great for tests. It just does not survive a process restart, so you would re-pair on every boot.
 </Note>
 
+<Warning>
+  The store releases that persist the post-quantum keys — `store-sqlite` and `store-redis` **1.4.0**, `store-postgres`, `store-mysql` and `store-mongo` **1.3.0** — require **`zapo-js` `^1.13.0`**. Upgrade the core together with the store. The SQL stores add their new table and columns through a migration that runs on their own the first time the store is used.
+</Warning>
+
 ## Optional peer dependencies
 
 Install these only if you use the corresponding feature:
@@ -113,15 +119,14 @@ npm install pino pino-pretty
 npm install ws
 ```
 
-```bash Mobile connections
-npm install argo-codec
-```
-
 </CodeGroup>
 
 - **`pino` + `pino-pretty`** — required only if you use [`createPinoLogger`](/en/concepts/configuration#logging). Without them, the built-in `ConsoleLogger` is used.
 - **`ws`** — only needed to route the WebSocket through a **proxy**. The runtime's native `WebSocket` can't take an HTTP `Agent`/dispatcher, so `zapo` falls back to `ws` for the `proxy.ws` leg. Without a proxy, the built-in `WebSocket` is used and you don't need this package.
-- **`argo-codec`** — only needed for **mobile** connections (for now). The standard companion (QR / pairing-code) flow does not use it.
+
+<Note>
+  `argo-codec` is no longer a peer dependency. Since 1.12.0 zapo decodes the MEX `argo` responses itself (see [MEX argo responses](/en/reference/low-level#mex-argo-responses)), so you can uninstall it.
+</Note>
 
 ## Sending media
 

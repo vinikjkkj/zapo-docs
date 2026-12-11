@@ -93,6 +93,8 @@ const followers = await client.newsletter.fetchFollowers(newsletterJid)
 const insights = await client.newsletter.fetchInsights(newsletterJid, metrics)
 ```
 
+Each metric's `id` goes out as a string, which the query has required since 1.12.1; a number is still accepted and converted for you.
+
 ### Admins & ownership
 
 ```ts
