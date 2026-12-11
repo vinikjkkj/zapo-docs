@@ -398,8 +398,8 @@
       "destination": "/en/concepts/stores"
     },
     {
-      "source": "/pt/concepts/configuration",
-      "destination": "/pt-br/concepts/configuration"
+      "source": "/pt/:slug*",
+      "destination": "/pt-br/:slug*"
     }
   ]
 }
